@@ -1,10 +1,10 @@
 export interface FinancialAccount {
   id: string;
-  accountCode: string;
+  accountCode?: string;
   accountName: string;
   accountType: string;
   balance: number;
-  currency: string;
+  currency?: string;
   status: string;
   description?: string;
   lastUpdated?: string;

@@ -1,0 +1,215 @@
+<div class="finance-page">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+      <p>{{ subtitle }}</p>
+    </div>
+    <div class="header-actions">
+      @if (screen() === 'overview') {
+        <select aria-label="Date range" [ngModel]="period" (ngModelChange)="setPeriod($event)">
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+          <option value="90d">Last 90 days</option>
+          <option value="year">This year</option>
+        </select>
+      }
+      @if (screen() === 'transactions') {
+        <button class="button primary" type="button" (click)="exportTransactions()">Export ledger</button>
+      }
+      <button class="button quiet" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="notice error" role="alert">
+      <span>{{ error() }}</span>
+      <button class="button quiet" type="button" (click)="load()">Retry</button>
+    </div>
+  }
+  @if (saveMessage()) {
+    <div class="notice success" role="status">{{ saveMessage() }}</div>
+  }
+  @if (loading()) {
+    <div class="loading" role="status">Loading financial data…</div>
+  }
+
+  @if (screen() === 'overview') {
+    <section class="metric-grid" aria-label="Financial summary">
+      <article class="metric-card"><span>Gross order volume</span><strong>{{ money(overview()?.grossOrderVolume) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Total collections</span><strong>{{ money(overview()?.totalCollections) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Seller payables</span><strong>{{ money(overview()?.sellerPayables) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Settled funds</span><strong>{{ money(overview()?.settledFunds) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Platform revenue</span><strong>{{ money(overview()?.platformRevenue) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Pending payouts</span><strong>{{ money(overview()?.pendingPayouts) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Total payouts</span><strong>{{ money(overview()?.totalPayouts) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Open refunds</span><strong>{{ money(overview()?.openRefunds) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Total refunds</span><strong>{{ money(overview()?.totalRefunds) }}</strong><small>Backend dashboard</small></article>
+    </section>
+    <p class="muted">Charts and allocation breakdowns are not provided by the finance API.</p>
+  }
+
+  @if (screen() === 'wallet-management' || screen() === 'transport') {
+    @if (screen() === 'transport') {
+      <section class="metric-grid compact-grid" aria-label="Transport wallet totals">
+        <article class="metric-card"><span>Transport fees collected</span><strong>{{ money(walletTotal('totalEarned')) }}</strong><small>Current page totals</small></article>
+        <article class="metric-card"><span>Pending allocation</span><strong>{{ money(walletTotal('pendingBalance')) }}</strong><small>Current page totals</small></article>
+        <article class="metric-card"><span>Available balances</span><strong>{{ money(walletTotal('availableBalance')) }}</strong><small>Current page totals</small></article>
+        <article class="metric-card"><span>Total payouts</span><strong>{{ money(walletTotal('totalPaidOut')) }}</strong><small>Current page totals</small></article>
+      </section>
+    }
+    @if (screen() === 'wallet-management') {
+      <nav class="tabs" aria-label="Wallet type">
+        <a routerLink="/admin/wallet/wallets" [class.active]="!walletType()">All wallets</a>
+        <a routerLink="/admin/wallet/farmer-wallets" [class.active]="walletType() === 'FARMER'">Farmer wallets</a>
+        <a routerLink="/admin/wallet/supplier-wallets" [class.active]="walletType() === 'SUPPLIER'">Supplier wallets</a>
+      </nav>
+    }
+    <section class="panel table-panel">
+      <form class="toolbar" (ngSubmit)="search()">
+        <label class="search"><span class="sr-only">Search wallets</span><input type="search" name="query" placeholder="Search by reference or name…" [(ngModel)]="query" /></label>
+        <button class="button quiet" type="submit">Search</button>
+        <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)">
+          <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
+        </select>
+      </form>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Seller</th><th>Type / wallet</th><th class="numeric">Available</th><th class="numeric">Pending</th><th class="numeric">Lifetime</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (wallet of wallets().content; track wallet.sellerId) {
+              <tr><td class="primary-text">{{ wallet.sellerName || '—' }}<small>{{ wallet.phone || '—' }}</small></td><td>{{ wallet.sellerType || walletType() || '—' }}<small>{{ wallet.sellerId || '—' }}</small></td><td class="numeric">{{ money(wallet.availableBalance) }}</td><td class="numeric pending">{{ money(wallet.pendingBalance) }}</td><td class="numeric">{{ money(wallet.totalEarned) }}</td><td><span [class]="'badge ' + walletStatusTone(wallet.status || '')">{{ txnLabel(wallet.status || '') }}</span></td></tr>
+            } @empty {
+              <tr><td class="empty" colspan="6">No wallet records found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer"><span>Showing {{ wallets().content.length }} of {{ wallets().totalElements }} records</span><div class="pager"><button class="button quiet" [disabled]="page <= 0 || loading()" (click)="changePage(page - 1)">‹</button><span>Page {{ page + 1 }}{{ wallets().totalPages ? ' of ' + wallets().totalPages : '' }}</span><button class="button quiet" [disabled]="page + 1 >= wallets().totalPages || loading()" (click)="changePage(page + 1)">›</button></div></footer>
+    </section>
+  }
+
+  @if (screen() === 'settlements') {
+    <section class="panel table-panel">
+      <form class="toolbar" (ngSubmit)="search()">
+        <label class="search"><span class="sr-only">Search settlements</span><input type="search" name="query" placeholder="Search by reference or name…" [(ngModel)]="query" /></label>
+        <button class="button quiet" type="submit">Search</button>
+        <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
+      </form>
+      <div class="table-scroll">
+        <table><thead><tr><th>Settlement / shipment</th><th>Seller</th><th class="numeric">Seller net</th><th>Settlement date</th><th>Settlement status</th></tr></thead>
+          <tbody>@for (item of settlements().content; track item.id) {
+            <tr><td class="primary-text">{{ item.settlementReference }}<small>{{ item.shipmentId || '—' }}</small></td><td>{{ item.sellerName || (item.sellerId ? 'Seller ' + item.sellerId : '—') }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ date(item.settlementDate) }}</td><td><span [class]="'badge ' + txnTone(item.status || '')">{{ txnLabel(item.status || '') }}</span></td></tr>
+          } @empty { <tr><td class="empty" colspan="5">No pending settlements found.</td></tr> }</tbody>
+        </table>
+      </div>
+      <footer class="table-footer"><span>Showing {{ settlements().content.length }} of {{ settlements().totalElements }} records</span><div class="pager"><button class="button quiet" [disabled]="page <= 0 || loading()" (click)="changePage(page - 1)">‹</button><span>Page {{ page + 1 }}{{ settlements().totalPages ? ' of ' + settlements().totalPages : '' }}</span><button class="button quiet" [disabled]="page + 1 >= settlements().totalPages || loading()" (click)="changePage(page + 1)">›</button></div></footer>
+    </section>
+  }
+
+  @if (screen() === 'withdrawals') {
+    <section class="metric-grid compact-grid">
+      <article class="metric-card"><span>Pending requests</span><strong>{{ withdrawalCount('PENDING') }}</strong><small>On this page</small></article>
+      <article class="metric-card"><span>Processing</span><strong>{{ withdrawalCount('PROCESSING') }}</strong><small>On this page</small></article>
+      <article class="metric-card"><span>Successfully paid</span><strong>{{ withdrawalCount('COMPLETED') }}</strong><small>On this page</small></article>
+      <article class="metric-card"><span>Failed withdrawals</span><strong>{{ withdrawalCount('FAILED') }}</strong><small>On this page</small></article>
+    </section>
+    <section class="panel table-panel">
+      <form class="toolbar" (ngSubmit)="search()">
+        <label class="search"><span class="sr-only">Search withdrawals</span><input type="search" name="query" placeholder="Search by reference or account holder…" [(ngModel)]="query" /></label>
+        <button class="button quiet" type="submit">Search</button>
+        <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
+      </form>
+      <div class="table-scroll">
+        <table><thead><tr><th>Reference</th><th>Account holder</th><th>Type</th><th class="numeric">Amount</th><th>M-Pesa</th><th>Requested</th><th>Status</th></tr></thead>
+          <tbody>@for (item of withdrawals().content; track item.id) {
+            <tr><td class="primary-text">{{ item.reference || '—' }}</td><td>Seller {{ item.metadata?.['sellerId'] || '—' }}</td><td>{{ item.method || '—' }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ item.phone || '—' }}</td><td>{{ date(item.requestedAt) }}</td><td><span [class]="'badge ' + withdrawalTone(item.status || '')">{{ withdrawalLabel(item.status || '') }}</span></td></tr>
+          } @empty { <tr><td class="empty" colspan="7">No withdrawal requests found.</td></tr> }</tbody>
+        </table>
+      </div>
+      <footer class="table-footer"><span>Showing {{ withdrawals().content.length }} of {{ withdrawals().totalElements }} records</span><div class="pager"><button class="button quiet" [disabled]="page <= 0 || loading()" (click)="changePage(page - 1)">‹</button><span>Page {{ page + 1 }}{{ withdrawals().totalPages ? ' of ' + withdrawals().totalPages : '' }}</span><button class="button quiet" [disabled]="page + 1 >= withdrawals().totalPages || loading()" (click)="changePage(page + 1)">›</button></div></footer>
+    </section>
+  }
+
+  @if (screen() === 'transactions') {
+    <section class="panel table-panel">
+      <form class="toolbar" (ngSubmit)="search()">
+        <label class="search"><span class="sr-only">Search transactions</span><input type="search" name="query" placeholder="Search by reference or name…" [(ngModel)]="query" /></label>
+        <button class="button quiet" type="submit">Search</button>
+        <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
+      </form>
+      <div class="table-scroll">
+        <table><thead><tr><th>Reference</th><th>Account holder</th><th>Account</th><th>Type</th><th class="numeric">Amount</th><th>Related order</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>@for (item of transactions().content; track item.id) {
+            <tr><td class="primary-text">{{ item.reference || '—' }}</td><td>{{ item.sellerName || (item.sellerId ? 'Seller ' + item.sellerId : '—') }}</td><td>{{ item.accountName || item.accountId || '—' }}</td><td>{{ transactionType(item.transactionType || '') }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ item.orderReference || '—' }}</td><td>{{ date(item.createdAt) }}</td><td><span [class]="'badge ' + txnTone(item.status || '')">{{ txnLabel(item.status || '') }}</span></td></tr>
+          } @empty { <tr><td class="empty" colspan="8">No wallet transactions found.</td></tr> }</tbody>
+        </table>
+      </div>
+      <footer class="table-footer"><span>Showing {{ transactions().content.length }} of {{ transactions().totalElements }} records</span><div class="pager"><button class="button quiet" [disabled]="page <= 0 || loading()" (click)="changePage(page - 1)">‹</button><span>Page {{ page + 1 }}{{ transactions().totalPages ? ' of ' + transactions().totalPages : '' }}</span><button class="button quiet" [disabled]="page + 1 >= transactions().totalPages || loading()" (click)="changePage(page + 1)">›</button></div></footer>
+    </section>
+  }
+
+  @if (screen() === 'reconciliation') {
+    <div class="panel-heading">
+      <p class="muted">Summary for {{ reconciliation()?.period?.from || 'selected period' }} to {{ reconciliation()?.period?.to || 'selected period' }}</p>
+      <button class="button primary" type="button" (click)="runReconciliation()" [disabled]="reconciling()">
+        {{ reconciling() ? 'Running…' : 'Run reconciliation' }}
+      </button>
+    </div>
+    <section class="metric-grid compact-grid">
+      <article class="metric-card"><span>Total collections</span><strong>{{ money(reconciliation()?.totalCollections) }}</strong><small>Selected period</small></article>
+      <article class="metric-card"><span>Pending payouts</span><strong>{{ money(reconciliation()?.pendingPayouts) }}</strong><small>Selected period</small></article>
+      <article class="metric-card"><span>Total refunds</span><strong>{{ money(reconciliation()?.totalRefunds) }}</strong><small>Selected period</small></article>
+      <article class="metric-card"><span>Discrepancies</span><strong>{{ reconciliation()?.discrepancies ?? '—' }}</strong><small>Reported by reconciliation</small></article>
+    </section>
+    <section class="overview-grid">
+      <article class="panel allocation-panel"><div class="panel-heading"><div><h2>Finance totals</h2><p>Values returned by the backend reconciliation summary</p></div></div>
+        <ul class="allocation-list detailed"><li><span>Total collections</span><strong>{{ money(reconciliation()?.totalCollections) }}</strong></li><li><span>Total payouts</span><strong>{{ money(reconciliation()?.totalPayouts) }}</strong></li><li><span>Pending payouts</span><strong>{{ money(reconciliation()?.pendingPayouts) }}</strong></li><li><span>Platform revenue</span><strong>{{ money(reconciliation()?.platformRevenue) }}</strong></li></ul>
+      </article>
+      <article class="panel exceptions"><div class="panel-heading"><div><h2>Exceptions requiring review</h2><p>Records reported by the reconciliation service</p></div></div>
+        <div class="exception-row"><span>Discrepancies</span><strong>{{ reconciliation()?.discrepancies ?? '—' }}</strong></div>
+        <div class="exception-row"><span>Period</span><strong>{{ reconciliation()?.period?.from }} – {{ reconciliation()?.period?.to }}</strong></div>
+      </article>
+    </section>
+  }
+
+  @if (screen() === 'settings') {
+    <div class="settings-layout">
+      <form class="settings-form" (ngSubmit)="openSettingsConfirmation()">
+        <fieldset class="settings-fields" [disabled]="loading() || !settingsLoaded()">
+        <section class="panel settings-section"><h2>Platform commission</h2><p>Commission applied to seller gross earnings</p>
+          <div class="form-row"><label>Commission</label><div class="input-with-suffix"><input type="number" min="0" step="0.01" name="platformFeeValue" [ngModel]="settings.platformFeeValue" (ngModelChange)="updateSetting('platformFeeValue', $event)" /><select aria-label="Commission type" name="platformFeeType" [ngModel]="settings.platformFeeType" (ngModelChange)="updateSetting('platformFeeType', $event)"><option value="PERCENT">%</option><option value="FLAT">KSh</option></select></div></div>
+          <div class="form-row"><label>Commission paid by</label><select name="platformFeePayer" [ngModel]="settings.platformFeePayer" (ngModelChange)="updateSetting('platformFeePayer', $event)"><option value="BUYER">Buyer</option><option value="SELLER">Seller</option><option value="PLATFORM">Platform</option></select></div>
+        </section>
+        <section class="panel settings-section"><h2>Transport fees</h2><p>Set the default delivery fee and distribution</p>
+          <div class="form-row"><label>Default transport fee</label><div class="input-with-suffix"><input type="number" min="0" step="0.01" name="defaultTransportFee" [ngModel]="settings.defaultTransportFee" (ngModelChange)="updateSetting('defaultTransportFee', $event)" /><select aria-label="Transport fee type" name="transportFeeType" [ngModel]="settings.transportFeeType" (ngModelChange)="updateSetting('transportFeeType', $event)"><option value="FLAT">KSh</option><option value="PERCENT">%</option></select></div></div>
+          <div class="form-row"><label>Minimum transport fee</label><input type="number" min="0" name="minTransportFee" [ngModel]="settings.minTransportFee" (ngModelChange)="updateSetting('minTransportFee', $event)" /></div>
+          <div class="form-row"><label>Maximum transport fee</label><input type="number" min="0" name="maxTransportFee" [ngModel]="settings.maxTransportFee" (ngModelChange)="updateSetting('maxTransportFee', $event)" /></div>
+          <div class="form-row"><label>Fee recipient</label><select name="transportFeeRecipient" [ngModel]="settings.transportFeeRecipient" (ngModelChange)="updateSetting('transportFeeRecipient', $event)"><option value="DRIVER">Driver</option><option value="PLATFORM">Platform</option><option value="SPLIT">Split</option></select></div>
+        </section>
+        <section class="panel settings-section"><h2>Settlement &amp; payout rules</h2>
+          <div class="form-row"><label>Settlement delay (days)</label><input type="number" min="0" name="payoutDelayDays" [ngModel]="settings.payoutDelayDays" (ngModelChange)="updateSetting('payoutDelayDays', $event)" /></div>
+          <div class="form-row"><label>Minimum withdrawal</label><input type="number" min="0" name="minWithdrawal" [ngModel]="settings.minWithdrawal" (ngModelChange)="updateSetting('minWithdrawal', $event)" /></div>
+          <div class="form-row"><label>Maximum withdrawal</label><input type="number" min="0" name="maxWithdrawal" [ngModel]="settings.maxWithdrawal" (ngModelChange)="updateSetting('maxWithdrawal', $event)" /></div>
+          <div class="form-row"><label>Inspection fee</label><input type="number" min="0" name="inspectionFee" [ngModel]="settings.inspectionFee" (ngModelChange)="updateSetting('inspectionFee', $event)" /></div>
+        </section>
+        </fieldset>
+        <button class="button primary" type="submit" [disabled]="saving() || !settingsLoaded()">{{ saving() ? 'Saving…' : 'Save financial settings' }}</button>
+      </form>
+      <aside class="panel recent-changes"><h2>Recent changes</h2><p class="muted">Change history is shown when provided by the backend.</p><div class="empty-small">No recent changes available.</div></aside>
+    </div>
+  }
+
+  @if (confirmSettings()) {
+    <div class="dialog-backdrop" role="presentation">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="dialog-icon" aria-hidden="true">!</div>
+        <h2 id="confirm-title">Confirm financial changes</h2>
+        <p>These settings affect future settlements and withdrawals. Existing settled transactions will not change.</p>
+        <div class="dialog-actions">
+          <button class="button quiet" type="button" (click)="cancelSettingsConfirmation()">Cancel</button>
+          <button class="button primary" type="button" [disabled]="saving()" (click)="saveSettings()">Confirm &amp; save</button>
+        </div>
+      </section>
+    </div>
+  }
+</div>

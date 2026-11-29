@@ -6,7 +6,6 @@
   <div>
     <h1>Admin Wallet</h1>
     <p class="sub">Monitor Kilivana's platform funds, revenue, liabilities and financial activity.</p>
-    <p class="updated">Last updated: {{ date(overview().data?.lastUpdated) }}</p>
   </div>
   <div class="actions">
     <label class="range">
@@ -40,8 +39,6 @@
   <app-wallet-error [message]="e.message" [notAvailable]="e.notAvailable" (retry)="loadOverview()" />
 } @else {
   <app-wallet-overview-cards [overview]="overview().data" [loading]="overview().loading" />
-  <div class="gap"></div>
-  <app-wallet-balance-breakdown [breakdown]="overview().data?.breakdown ?? null" [loading]="overview().loading" />
 }
 
 <section class="block">
@@ -56,26 +53,6 @@
   }
 </section>
 
-<section class="block card chart">
-  <div class="block-head">
-    <h2>Financial activity</h2>
-    <div class="tabs" role="tablist" aria-label="Chart series">
-      @for (s of series; track s.key) {
-        <button type="button" role="tab" class="tab" [class.on]="chartSeries() === s.key" [attr.aria-selected]="chartSeries() === s.key" (click)="chartSeries.set(s.key)">{{ s.label }}</button>
-      }
-    </div>
-  </div>
-  @if (charts().error; as e) {
-    <app-wallet-error [message]="e.message" [notAvailable]="e.notAvailable" (retry)="loadCharts()" />
-  } @else if (charts().loading && !charts().data) {
-    <span class="skeleton" style="height: 220px" aria-hidden="true"></span>
-  } @else if (chartPoints().length) {
-    <app-revenue-chart [points]="chartPoints()" [title]="chartMeta().label + ' (KSh)'" [valueHeader]="chartMeta().header" />
-  } @else {
-    <p class="empty">No activity in this period.</p>
-  }
-</section>
-
 <section class="block card recon">
   <div class="block-head">
     <h2>Reconciliation</h2>
@@ -87,15 +64,13 @@
     <span class="skeleton" style="height: 90px" aria-hidden="true"></span>
   } @else if (recon().data; as r) {
     <dl class="rgrid">
-      <div><dt>Payments expected</dt><dd class="mono">{{ kes(r.paymentsExpected) }}</dd></div>
-      <div><dt>Payments confirmed</dt><dd class="mono">{{ kes(r.paymentsConfirmed) }}</dd></div>
-      <div><dt>Payouts expected</dt><dd class="mono">{{ kes(r.payoutsExpected) }}</dd></div>
-      <div><dt>Payouts confirmed</dt><dd class="mono">{{ kes(r.payoutsConfirmed) }}</dd></div>
-      <div><dt>Unmatched payments</dt><dd class="mono">{{ r.unmatchedPayments }}</dd></div>
-      <div><dt>Unmatched payouts</dt><dd class="mono">{{ r.unmatchedPayouts }}</dd></div>
+      <div><dt>Total collections</dt><dd class="mono">{{ kes(r.totalCollections) }}</dd></div>
+      <div><dt>Total payouts</dt><dd class="mono">{{ kes(r.totalPayouts) }}</dd></div>
+      <div><dt>Total refunds</dt><dd class="mono">{{ kes(r.totalRefunds) }}</dd></div>
+      <div><dt>Pending payouts</dt><dd class="mono">{{ kes(r.pendingPayouts) }}</dd></div>
+      <div><dt>Platform revenue</dt><dd class="mono">{{ kes(r.platformRevenue) }}</dd></div>
       <div><dt>Discrepancies</dt><dd class="mono">{{ r.discrepancies }}</dd></div>
-      <div><dt>Last reconciled</dt><dd>{{ date(r.lastReconciledAt) }}</dd></div>
-      <div><dt>Status</dt><dd>{{ statusLabel(r.status) }}</dd></div>
+      <div><dt>Period</dt><dd>{{ r.period.from }} – {{ r.period.to }}</dd></div>
     </dl>
   }
 </section>

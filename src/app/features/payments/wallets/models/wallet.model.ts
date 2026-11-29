@@ -1,28 +1,25 @@
 export type MetricKey =
-  | 'totalFundsReceived'
+  | 'grossOrderVolume'
   | 'platformRevenue'
   | 'sellerPayables'
-  | 'availablePlatformFunds'
+  | 'settledFunds'
   | 'pendingPayouts'
-  | 'completedPayouts'
-  | 'pendingRefunds'
-  | 'paymentProcessingFees';
+  | 'openRefunds'
+  | 'totalCollections'
+  | 'totalPayouts'
+  | 'totalRefunds';
 
-/** Everything on the overview comes from the backend. The browser adds nothing up. */
 export interface AdminWalletOverview {
-  totalFundsReceived: number;
+  grossOrderVolume: number;
   platformRevenue: number;
   sellerPayables: number;
-  availablePlatformFunds: number;
+  settledFunds: number;
   pendingPayouts: number;
-  completedPayouts: number;
-  pendingRefunds: number;
-  paymentProcessingFees: number;
-  currency: string;
-  lastUpdated: string;
-  /** Percent change against the previous period. Only shown for metrics the backend sends. */
+  openRefunds: number;
+  totalCollections: number;
+  totalPayouts: number;
+  totalRefunds: number;
   comparison?: Partial<Record<MetricKey, number>>;
-  breakdown?: AdminWalletBreakdown;
 }
 
 export interface AdminWalletBreakdown {
@@ -63,15 +60,37 @@ export const CHART_SERIES: { key: ChartSeries; label: string; header: string }[]
 ];
 
 export interface ReconciliationSummary {
-  paymentsExpected: number;
-  paymentsConfirmed: number;
-  payoutsExpected: number;
-  payoutsConfirmed: number;
-  unmatchedPayments: number;
-  unmatchedPayouts: number;
+  period: { from: string; to: string };
+  totalCollections: number;
+  totalPayouts: number;
+  totalRefunds: number;
+  pendingPayouts: number;
+  platformRevenue: number;
   discrepancies: number;
-  lastReconciledAt?: string | null;
-  status: string;
+}
+
+export interface JournalEntry {
+  id: number | string;
+  uuid?: string;
+  reference: string;
+  entryDate: string;
+  description?: string | null;
+  sourceType?: string | null;
+  sourceId?: number | null;
+  createdBy?: number | null;
+  posted: boolean;
+  postedAt?: string | null;
+  reversalOf?: number | null;
+  createdAt: string;
+  lines: {
+    id: number | string;
+    accountId?: number | null;
+    accountType?: string | null;
+    sellerId?: number | null;
+    debitAmount: number;
+    creditAmount: number;
+    description?: string | null;
+  }[];
 }
 
 /** Spring Data page. */

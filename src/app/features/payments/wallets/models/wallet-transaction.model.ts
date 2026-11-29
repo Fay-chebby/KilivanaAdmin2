@@ -7,8 +7,8 @@ export interface WalletTransaction {
   reference: string;
   transactionType: string;
   amount: number;
-  currency: string;
-  direction: Direction;
+  currency?: string;
+  direction?: Direction;
   status: string;
   orderReference?: string | null;
   paymentReference?: string | null;

@@ -10,7 +10,7 @@ export interface SellerWallet {
   pendingBalance: number; // earned but not yet payable (order not completed, or month still open)
   totalEarned: number;
   totalPaidOut: number;
-  currency: string;
+  currency?: string;
   status: string;
   lastPayoutAt?: string | null;
   lastUpdated?: string | null;

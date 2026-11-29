@@ -11,9 +11,9 @@ interface Card {
 
 const CARDS: Card[] = [
   {
-    key: 'totalFundsReceived',
-    label: 'Total Funds Received',
-    hint: 'Successful buyer payments',
+    key: 'grossOrderVolume',
+    label: 'Gross Order Volume',
+    hint: 'Total value of successful orders',
     tone: 'green',
     icon: 'M12 4v12m0 0l-4-4m4 4l4-4M5 20h14',
   },
@@ -32,9 +32,9 @@ const CARDS: Card[] = [
     icon: 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c0-4 4-6 8-6s8 2 8 6',
   },
   {
-    key: 'availablePlatformFunds',
-    label: 'Available Platform Funds',
-    hint: 'Settled funds the platform holds',
+    key: 'settledFunds',
+    label: 'Settled Funds',
+    hint: 'Funds marked as settled',
     tone: 'green',
     icon: 'M3 7h18v12H3zM3 11h18M16 15h2',
   },
@@ -46,23 +46,30 @@ const CARDS: Card[] = [
     icon: 'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   },
   {
-    key: 'completedPayouts',
-    label: 'Completed Payouts',
-    hint: 'Already paid to sellers',
+    key: 'totalCollections',
+    label: 'Total Collections',
+    hint: 'Total collections recorded',
     tone: 'gray',
     icon: 'M5 13l4 4L19 7',
   },
   {
-    key: 'pendingRefunds',
-    label: 'Pending Refunds',
-    hint: 'Owed back to buyers',
+    key: 'openRefunds',
+    label: 'Open Refunds',
+    hint: 'Refunds still open',
     tone: 'red',
     icon: 'M9 14l-4-4 4-4M5 10h9a5 5 0 010 10h-3',
   },
   {
-    key: 'paymentProcessingFees',
-    label: 'Payment Processing Fees',
-    hint: 'Charged by the payment provider',
+    key: 'totalPayouts',
+    label: 'Total Payouts',
+    hint: 'Payout total reported by finance',
+    tone: 'gray',
+    icon: 'M5 13l4 4L19 7',
+  },
+  {
+    key: 'totalRefunds',
+    label: 'Total Refunds',
+    hint: 'Refund total reported by finance',
     tone: 'gray',
     icon: 'M4 6h16M4 12h16M4 18h10',
   },
@@ -91,5 +98,5 @@ export class WalletOverviewCards {
       };
     });
   });
-  readonly placeholders = [1, 2, 3, 4, 5, 6, 7, 8];
+  readonly placeholders = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 }

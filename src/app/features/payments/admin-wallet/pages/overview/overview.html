@@ -1,0 +1,31 @@
+<div class="page">
+  <div class="header">
+    <div>
+      <h1>Financial overview</h1>
+      <p class="sub">Marketplace money movement and settlement health</p>
+    </div>
+    <select class="range" [(ngModel)]="range" (change)="load()">
+      <option value="7">Last 7 days</option>
+      <option value="30">Last 30 days</option>
+      <option value="90">Last 90 days</option>
+    </select>
+  </div>
+
+  @if (loading()) {
+    <p>Loading…</p>
+  } @else if (error()) {
+    <div class="err"><p>{{ error() }}</p><button (click)="load()">Retry</button></div>
+  } @else if (data()) {
+    <div class="grid">
+      <div class="card"><span class="label">Gross order volume</span><span class="val">{{ kes(data()!.grossOrderVolume) }}</span><span class="cap">Backend dashboard</span></div>
+      <div class="card"><span class="label">Total collections</span><span class="val">{{ kes(data()!.totalCollections) }}</span><span class="cap">Backend dashboard</span></div>
+      <div class="card"><span class="label">Seller payables</span><span class="val">{{ kes(data()!.sellerPayables) }}</span><span class="cap">Updated just now</span></div>
+      <div class="card"><span class="label">Settled funds</span><span class="val">{{ kes(data()!.settledFunds) }}</span><span class="cap">Backend dashboard</span></div>
+      <div class="card"><span class="label">Platform revenue</span><span class="val">{{ kes(data()!.platformRevenue) }}</span><span class="cap">Updated just now</span></div>
+      <div class="card"><span class="label">Pending withdrawals</span><span class="val">{{ kes(data()!.pendingPayouts) }}</span><span class="cap">Requires review</span></div>
+      <div class="card"><span class="label">Total payouts</span><span class="val">{{ kes(data()!.totalPayouts) }}</span><span class="cap">Backend dashboard</span></div>
+      <div class="card"><span class="label">Open refunds</span><span class="val">{{ kes(data()!.openRefunds) }}</span><span class="cap">Backend dashboard</span></div>
+      <div class="card"><span class="label">Total refunds</span><span class="val">{{ kes(data()!.totalRefunds) }}</span><span class="cap">Backend dashboard</span></div>
+    </div>
+  }
+</div>

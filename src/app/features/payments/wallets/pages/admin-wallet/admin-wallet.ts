@@ -1,25 +1,20 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ChartPoint, RevenueChart } from '../../../components/revenue-chart/revenue-chart';
 import { FinancialAccountCards } from '../../components/financial-account-cards/financial-account-cards';
-import { WalletBalanceBreakdown } from '../../components/wallet-balance-breakdown/wallet-balance-breakdown';
 import { WalletError } from '../../components/wallet-error/wallet-error';
 import { WalletExportDialog } from '../../components/wallet-export-dialog/wallet-export-dialog';
 import { WalletOverviewCards } from '../../components/wallet-overview-cards/wallet-overview-cards';
+import { RevenueChart } from '../../../components/revenue-chart/revenue-chart';
+import { WalletBalanceBreakdown } from '../../components/wallet-balance-breakdown/wallet-balance-breakdown';
 import {
   AdminWalletOverview,
-  CHART_SERIES,
-  ChartSeries,
   ReconciliationSummary,
   WalletApiError,
-  WalletChartPoint,
-  fmtDateTime,
   kesExact,
 } from '../../models/wallet.model';
 import { FinancialAccount } from '../../models/finance-account.model';
 import { DATE_RANGES, DateRangeKey, resolveRange } from '../../models/Wallet filter.model';
-import { statusLabel } from '../../models/wallet-transaction.model';
 import { AdminWalletService } from '../../services/wallet.service';
 
 interface Section<T> {
@@ -49,21 +44,16 @@ export class AdminWallet {
   private api = inject(AdminWalletService);
 
   readonly ranges = DATE_RANGES;
-  readonly series = CHART_SERIES;
-  readonly date = fmtDateTime;
   readonly kes = kesExact;
-  readonly statusLabel = statusLabel;
 
   rangeKey = signal<DateRangeKey>('30d');
   customFrom = signal('');
   customTo = signal('');
-  chartSeries = signal<ChartSeries>('revenue');
   exporting = signal(false);
   exportError = signal('');
 
   overview = signal<Section<AdminWalletOverview>>(idle());
   accounts = signal<Section<FinancialAccount[]>>(idle());
-  charts = signal<Section<WalletChartPoint[]>>(idle());
   recon = signal<Section<ReconciliationSummary>>(idle());
 
   readonly range = computed(() =>
@@ -75,16 +65,6 @@ export class AdminWallet {
       : '',
   );
 
-  readonly chartPoints = computed<ChartPoint[]>(() => {
-    const key = this.chartSeries();
-    return (this.charts().data ?? []).map((p) => ({
-      label: new Date(p.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
-      value: p[key],
-      display: kesExact(p[key]),
-    }));
-  });
-  readonly chartMeta = computed(() => CHART_SERIES.find((s) => s.key === this.chartSeries())!);
-
   constructor() {
     void this.refresh();
   }
@@ -94,7 +74,6 @@ export class AdminWallet {
     await Promise.all([
       this.loadOverview(),
       this.loadAccounts(),
-      this.loadCharts(),
       this.loadRecon(),
     ]);
   }
@@ -121,11 +100,8 @@ export class AdminWallet {
   loadAccounts() {
     return this.run(this.accounts, () => this.api.accounts());
   }
-  loadCharts() {
-    return this.run(this.charts, () => this.api.charts(this.range()));
-  }
   loadRecon() {
-    return this.run(this.recon, () => this.api.reconciliation());
+    return this.run(this.recon, () => this.api.reconciliation(this.range()));
   }
 
   setRange(k: DateRangeKey) {
