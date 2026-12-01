@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { catchError, forkJoin, map, Observable, of } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, tap } from 'rxjs';
 
 import {
   ApiResponse,
@@ -12,6 +12,7 @@ import {
 } from '../models/settings.model';
 
 import { API_BASE } from '../../../core/config/api.config';
+import { PlatformFeeService } from './platform-fee.service';
 
 interface UserLite {
   id: number;
@@ -23,6 +24,7 @@ interface UserLite {
 })
 export class SettingsService {
   private readonly http = inject(HttpClient);
+  private readonly platformFees = inject(PlatformFeeService);
 
   private readonly settingsEndpoint = `${API_BASE}/admin/settings`;
   private readonly auditEndpoint = `${this.settingsEndpoint}/audit-logs`;
@@ -31,14 +33,33 @@ export class SettingsService {
   getSettings(): Observable<PlatformSettingResponse> {
     return this.http
       .get<ApiResponse<PlatformSettingResponse>>(this.settingsEndpoint)
-      .pipe(map((response) => response.data));
+      .pipe(
+        map((response) => {
+          if (!response.success || !response.data) {
+            throw new Error(
+              response.error?.details || response.message || 'Failed to load settings.',
+            );
+          }
+          return response.data;
+        }),
+      );
   }
 
   // PUT /api/v1/admin/settings
   updateSettings(payload: PlatformSettingRequest): Observable<PlatformSettingResponse> {
     return this.http
       .put<ApiResponse<PlatformSettingResponse>>(this.settingsEndpoint, payload)
-      .pipe(map((response) => response.data));
+      .pipe(
+        map((response) => {
+          if (!response.success || !response.data) {
+            throw new Error(
+              response.error?.details || response.message || 'Failed to save settings.',
+            );
+          }
+          return response.data;
+        }),
+        tap(() => void this.platformFees.refresh()),
+      );
   }
 
   // GET /api/v1/admin/settings/audit-logs

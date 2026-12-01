@@ -1,5 +1,22 @@
 import { Component, computed, input, output } from '@angular/core';
-import { OrderStatus, PIPELINE } from '../../models/order.model';
+import { OrderPipelineStep, OrderStatus, PIPELINE } from '../../models/order.model';
+
+const DELIVERY_STAGE_LABELS: Partial<Record<OrderPipelineStep, string>> = {
+  CONFIRMED: 'ACCEPTED',
+  COMPLETED: 'COMPLETE',
+};
+
+const DELIVERY_STEP: Record<string, OrderPipelineStep> = {
+  PENDING_ASSIGNMENT: 'PLACED',
+  ASSIGNED: 'PLACED',
+  ACCEPTED: 'CONFIRMED',
+  EN_ROUTE_TO_PICKUP: 'CONFIRMED',
+  ARRIVED_AT_PICKUP: 'CONFIRMED',
+  PICKED_UP: 'PICKED_UP',
+  IN_TRANSIT: 'IN_TRANSIT',
+  ARRIVED_AT_DESTINATION: 'IN_TRANSIT',
+  DELIVERED: 'DELIVERED',
+};
 
 @Component({
   selector: 'app-order-pipeline',
@@ -11,26 +28,38 @@ export class OrderPipeline {
   readonly status = input.required<OrderStatus>();
   readonly busy = input(false);
   readonly driverAssigned = input(false);
+  readonly deliveryStatus = input<string | null>(null);
 
   // Outputs
-  readonly statusChange = output<OrderStatus>();
+  readonly statusChange = output<OrderPipelineStep>();
   readonly assignDriverRequested = output<void>();
 
   // Order pipeline steps
   protected readonly steps = PIPELINE;
+  protected readonly stepLabel = (step: OrderPipelineStep): string => {
+    return (DELIVERY_STAGE_LABELS[step] ?? step).replaceAll('_', ' ');
+  };
 
   // Current order status index
   protected readonly currentIndex = computed(() => {
-    const currentStatus = String(this.status()).trim().toUpperCase();
+    const orderStatus = String(this.status()).trim().toUpperCase();
 
-    const index = this.steps.indexOf(currentStatus as OrderStatus);
+    if (orderStatus === 'COMPLETED') {
+      return this.steps.indexOf('COMPLETED');
+    }
 
-    console.log('Backend order status:', this.status());
-    console.log('Normalized status:', currentStatus);
-    console.log('Pipeline:', this.steps);
-    console.log('Current index:', index);
+    const deliveryStatus = String(this.deliveryStatus() ?? '')
+      .trim()
+      .toUpperCase();
+    const deliveryStep = DELIVERY_STEP[deliveryStatus];
 
-    return index;
+    if (deliveryStep) {
+      return this.steps.indexOf(deliveryStep);
+    }
+
+    const normalizedStatus = orderStatus === 'PROCESSING' ? 'PICKED_UP' : orderStatus;
+
+    return this.steps.indexOf(normalizedStatus as OrderPipelineStep);
   });
   // Check whether order is cancelled
   protected readonly isCancelled = computed(() => this.status() === 'CANCELLED');
@@ -39,25 +68,25 @@ export class OrderPipeline {
   protected readonly isDisputed = computed(() => this.status() === 'DISPUTED');
 
   // Check whether a status can be selected
-  protected canSelectStatus(step: OrderStatus): boolean {
+  protected canSelectStatus(step: OrderPipelineStep): boolean {
     // Prevent changes while processing
-    if (this.busy() || step === this.status()) {
+    if (this.busy()) {
       return false;
     }
 
-    // Driver must be assigned before IN_TRANSIT
-    if (step === 'IN_TRANSIT' && !this.driverAssigned()) {
+    // A driver must be assigned before pickup or transit.
+    if ((step === 'PICKED_UP' || step === 'IN_TRANSIT') && !this.driverAssigned()) {
       return false;
     }
 
     // Only allow the next sequential status
-    const targetIndex = this.steps.indexOf(step as (typeof this.steps)[number]);
+    const targetIndex = this.steps.indexOf(step);
 
     return targetIndex === this.currentIndex() + 1;
   }
 
   // Change order status
-  protected changeStatus(step: OrderStatus): void {
+  protected changeStatus(step: OrderPipelineStep): void {
     if (this.canSelectStatus(step)) {
       this.statusChange.emit(step);
     }

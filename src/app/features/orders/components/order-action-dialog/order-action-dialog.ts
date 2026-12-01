@@ -1,6 +1,7 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { CurrencyKshPipe } from '../../../../shared/pipes/currency-kes-pipe';
-import { Order, PaymentMethod, farmerPayout, subtotal } from '../../models/order.model';
+import { PlatformFeeService } from '../../../settings/services/platform-fee.service';
+import { Order, PaymentMethod, subtotal } from '../../models/order.model';
 
 export type ActionKind =
   | 'payment'
@@ -29,6 +30,7 @@ export class OrderActionDialog {
   readonly confirmed = output<ActionResult>();
   readonly cancelled = output<void>();
 
+  protected readonly platformFees = inject(PlatformFeeService);
   protected readonly reason = signal('');
   protected readonly method = signal<PaymentMethod>('mpesa');
   protected readonly reference = signal('');
@@ -36,7 +38,16 @@ export class OrderActionDialog {
 
   protected readonly total = computed(() => subtotal(this.order()));
 
-  protected readonly payout = computed(() => farmerPayout(this.order()));
+  protected readonly payout = computed(() => {
+    const fee = this.platformFees.calculate(this.total());
+    return fee === null ? null : this.total() - fee;
+  });
+
+  protected readonly payoutUnavailable = computed(
+    () =>
+      (this.kind() === 'resolve_farmer' || this.kind() === 'release') &&
+      this.payout() === null,
+  );
 
   protected readonly cfg = computed(
     () =>
@@ -88,12 +99,20 @@ export class OrderActionDialog {
 
   protected readonly reasonOk = computed(() => this.reason().trim().length >= 5);
 
+  constructor() {
+    void this.platformFees.load();
+  }
+
   protected submit(): void {
     this.touched.set(true);
 
     const fields = this.cfg().fields;
 
-    if ((fields === 'payment' && !this.refOk()) || (fields === 'reason' && !this.reasonOk())) {
+    if (
+      this.payoutUnavailable() ||
+      (fields === 'payment' && !this.refOk()) ||
+      (fields === 'reason' && !this.reasonOk())
+    ) {
       return;
     }
 

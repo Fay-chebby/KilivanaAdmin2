@@ -4,10 +4,14 @@ import { Observable, firstValueFrom } from 'rxjs';
 
 import { API_BASE } from '../../../core/config/api.config';
 import { ApiResponse } from '../../logistics/models/delivery.model';
+import {
+  PlatformFeeService,
+  PlatformFeeSettings,
+  calculatePlatformFee,
+} from '../../settings/services/platform-fee.service';
 
 import {
   MonthlyPoint,
-  PLATFORM_FEE_RATE,
   PayResult,
   PaymentResponse,
   TXN_TYPE_LABEL,
@@ -41,12 +45,16 @@ const MONTHS = 7;
  * - Farmer payout (once the money is received)
  * - Refund (once the payment is refunded)
  */
-export function toTransactions(p: PaymentResponse, order?: OrderLite): Transaction[] {
+export function toTransactions(
+  p: PaymentResponse,
+  feeSettings: PlatformFeeSettings,
+  order?: OrderLite,
+): Transaction[] {
   const ref = order?.code ?? `ORD-${p.orderId}`;
   const buyer = order?.buyerName ?? `Buyer (order ${p.orderId})`;
   const seller = order?.sellerName ?? `Seller (order ${p.orderId})`;
 
-  const fee = Math.round(p.amount * PLATFORM_FEE_RATE);
+  const fee = calculatePlatformFee(p.amount, feeSettings);
   const at = p.paidAt ?? p.createdAt;
 
   const base = {
@@ -107,7 +115,11 @@ export function toTransactions(p: PaymentResponse, order?: OrderLite): Transacti
   return out;
 }
 
-export function buildMonthly(payments: PaymentResponse[], now = new Date()): MonthlyPoint[] {
+export function buildMonthly(
+  payments: PaymentResponse[],
+  feeSettings: PlatformFeeSettings,
+  now = new Date(),
+): MonthlyPoint[] {
   const points: MonthlyPoint[] = [];
 
   for (let i = MONTHS - 1; i >= 0; i--) {
@@ -126,7 +138,7 @@ export function buildMonthly(payments: PaymentResponse[], now = new Date()): Mon
       label: d.toLocaleString('en-US', { month: 'short' }),
       longLabel: d.toLocaleString('en-US', { month: 'long' }),
       gross,
-      revenue: Math.round(gross * PLATFORM_FEE_RATE),
+      revenue: calculatePlatformFee(gross, feeSettings),
     });
   }
 
@@ -146,6 +158,7 @@ const fail = (message: string): PayResult => ({
 @Injectable({ providedIn: 'root' })
 export class PaymentService {
   private readonly http = inject(HttpClient);
+  private readonly platformFees = inject(PlatformFeeService);
 
   // Ngrok warning-bypass header for every request in this service.
   private readonly headers = new HttpHeaders({
@@ -156,16 +169,31 @@ export class PaymentService {
 
   private _payments = signal<PaymentResponse[]>([]);
   private _txns = signal<Transaction[]>([]);
-  private _monthly = signal<MonthlyPoint[]>(buildMonthly([]));
+  private _monthly = signal<MonthlyPoint[]>([]);
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
   readonly transactions = this._txns.asReadonly();
   readonly monthlySeries = this._monthly.asReadonly();
+  readonly platformFeeLabel = this.platformFees.label;
 
   readonly stats = computed(() => {
     const m = this._monthly();
+    if (!m.length) {
+      return {
+        monthLabel: '—',
+        revenue: 0,
+        revenueDelta: 0,
+        gross: 0,
+        grossDelta: 0,
+        pendingPayouts: 0,
+        pendingPayoutCount: 0,
+        openRefunds: 0,
+        openRefundCount: 0,
+      };
+    }
+
     const cur = m[m.length - 1];
     const prev = m[m.length - 2];
 
@@ -197,13 +225,24 @@ export class PaymentService {
     this.error.set(null);
 
     try {
+      await this.platformFees.load();
+      const feeSettings = this.platformFees.settings();
+
+      if (!feeSettings) {
+        this._payments.set([]);
+        this._txns.set([]);
+        this._monthly.set([]);
+        this.error.set(this.platformFees.error() || 'Platform fee settings are unavailable.');
+        return;
+      }
+
       const list = await this.unwrap(
         this.http.get<ApiResponse<PaymentResponse[]>>(`${API_BASE}/admin/payments`, {
           headers: this.headers,
         }),
       );
 
-      await this.rebuild(list ?? []);
+      await this.rebuild(list ?? [], feeSettings);
     } catch (e) {
       this.error.set(this.msg(e));
     } finally {
@@ -351,7 +390,10 @@ export class PaymentService {
 
   // ---------- Internals ----------
 
-  private async rebuild(list: PaymentResponse[]): Promise<void> {
+  private async rebuild(
+    list: PaymentResponse[],
+    feeSettings: PlatformFeeSettings,
+  ): Promise<void> {
     const ids = [...new Set(list.map((p) => p.orderId))].filter((id) => !this.orders.has(id));
 
     await Promise.all(
@@ -372,9 +414,11 @@ export class PaymentService {
 
     this._payments.set(sorted);
 
-    this._txns.set(sorted.flatMap((p) => toTransactions(p, this.orders.get(p.orderId))));
+    this._txns.set(
+      sorted.flatMap((p) => toTransactions(p, feeSettings, this.orders.get(p.orderId))),
+    );
 
-    this._monthly.set(buildMonthly(sorted));
+    this._monthly.set(buildMonthly(sorted, feeSettings));
   }
 
   private async unwrap<T>(req: Observable<ApiResponse<T>>): Promise<T> {

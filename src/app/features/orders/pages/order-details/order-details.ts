@@ -9,10 +9,12 @@ import { OrderItemsTable } from '../../components/order-items-table/order-items-
 import { OrderPipeline } from '../../components/order-pipeline/order-pipeline';
 import { OrderTimeline } from '../../components/order-timeline/order-timeline';
 import { AssignDriverDialog } from '../../components/assign-driver-dialog/assign-driver-dialog';
+import { DeliveryService } from '../../../logistics/services/delivery.service';
 
 import {
   Order,
   OrderItem,
+  OrderPipelineStep,
   OrderStatus,
   OrderBuyer,
   OrderSeller,
@@ -40,6 +42,7 @@ import { OrderService } from '../../services/order.service';
 })
 export class OrderDetails {
   private readonly service = inject(OrderService);
+  private readonly deliveryService = inject(DeliveryService);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly id = Number(this.route.snapshot.paramMap.get('id'));
@@ -207,10 +210,15 @@ export class OrderDetails {
      Update order status
   ----------------------------- */
 
-  protected updateOrderStatus(nextStatus: OrderStatus): void {
+  protected updateOrderStatus(nextStatus: OrderPipelineStep): void {
     const currentOrder = this.order();
 
     if (!currentOrder || this.updatingStatus() || currentOrder.status === nextStatus) {
+      return;
+    }
+
+    if (nextStatus === 'PICKED_UP') {
+      void this.confirmPickup(currentOrder);
       return;
     }
 
@@ -224,10 +232,7 @@ export class OrderDetails {
     this.error.set(null);
     this.actionMessage.set(null);
 
-    const request$ =
-      nextStatus === 'CANCELLED'
-        ? this.service.cancelOrder(this.id)
-        : this.service.updateOrderStatus(this.id, nextStatus);
+    const request$ = this.service.updateOrderStatus(this.id, nextStatus);
 
     request$.pipe(finalize(() => this.updatingStatus.set(false))).subscribe({
       next: (response) => {
@@ -252,6 +257,39 @@ export class OrderDetails {
         );
       },
     });
+  }
+
+  private async confirmPickup(currentOrder: Order): Promise<void> {
+    if (currentOrder.logisticsJobId == null) {
+      this.error.set('Cannot confirm pickup because this order has no logistics job.');
+      return;
+    }
+
+    this.updatingStatus.set(true);
+    this.error.set(null);
+    this.actionMessage.set(null);
+
+    try {
+      const result = await this.deliveryService.confirmPickup(
+        String(currentOrder.logisticsJobId),
+      );
+
+      if (!result.ok) {
+        this.error.set(result.message);
+        return;
+      }
+
+      this.actionMessage.set(result.message);
+      this.loadOrder();
+      this.service.refresh();
+    } catch (error) {
+      console.error('Failed to confirm pickup:', error);
+      this.error.set(
+        error instanceof Error ? error.message : 'Failed to confirm pickup. Please try again.',
+      );
+    } finally {
+      this.updatingStatus.set(false);
+    }
   }
 
   /* -----------------------------

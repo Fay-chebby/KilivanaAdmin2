@@ -32,16 +32,17 @@ export interface AuditRow {
 }
 
 export interface PlatformSettingResponse {
-  transactionFee: number;
-  inspectionFee: number;
+  platformFeeValue: number;
+  platformFeeType: 'PERCENTAGE' | 'FIXED';
+  platformFeeChargedTo?: 'SELLER' | 'BUYER';
   payoutDelayDays: number;
-  notificationPreferences: Record<string, boolean>;
-  updatedAt: string;
+  notificationPreferences?: Record<string, boolean>;
+  updatedAt?: string;
 }
 
 export interface PlatformSettingRequest {
-  transactionFee: number;
-  inspectionFee: number;
+  platformFeeValue: number;
+  platformFeeType: 'PERCENTAGE' | 'FIXED';
   payoutDelayDays: number;
-  notificationPreferences: Record<string, boolean>;
+  notificationPreferences?: Record<string, boolean>;
 }

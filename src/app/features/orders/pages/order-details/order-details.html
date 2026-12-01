@@ -121,6 +121,7 @@
     [status]="o.status"
     [busy]="updatingStatus() || assigningDriver()"
     [driverAssigned]="driverAssigned()"
+    [deliveryStatus]="o.deliveryStatus || o.delivery?.deliveryStatus || null"
     (statusChange)="updateOrderStatus($event)"
     (assignDriverRequested)="openAssignDriver()"
   />

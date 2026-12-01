@@ -6,7 +6,6 @@ import { PaymentActionDialog } from '../../components/payment-action-dialog/paym
 import { ChartPoint, RevenueChart } from '../../components/revenue-chart/revenue-chart';
 import {
   PAYMENT_TABS,
-  PLATFORM_FEE_RATE,
   PayResult,
   PaymentTab,
   TXN_STATUS_LABEL,
@@ -52,7 +51,7 @@ export class PaymentList {
   readonly stats = this.service.stats;
   readonly loading = this.service.loading;
   readonly error = this.service.error;
-  readonly feePct = Math.round(PLATFORM_FEE_RATE * 1000) / 10;
+  readonly feeLabel = this.service.platformFeeLabel;
 
   tab = signal<PaymentTab>('all');
   page = signal(1);

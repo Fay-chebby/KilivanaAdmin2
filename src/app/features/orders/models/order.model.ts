@@ -12,6 +12,14 @@ export type OrderStatus =
   | 'DISPUTED'
   | 'CANCELLED';
 
+export type OrderPipelineStep =
+  | 'PLACED'
+  | 'CONFIRMED'
+  | 'PICKED_UP'
+  | 'IN_TRANSIT'
+  | 'DELIVERED'
+  | 'COMPLETED';
+
 export type PaymentStatus = 'PENDING' | 'HELD' | 'PAID' | 'FAILED' | 'REFUNDED';
 
 export type Tone = 'green' | 'blue' | 'amber' | 'red' | 'gray';
@@ -484,23 +492,13 @@ export function driverName(driver?: OrderDriver | null): string {
  * They are NOT fields returned by the backend.
  */
 
-export const PLATFORM_FEE_RATE = 0.05;
-
-export function platformFee(order: Order): number {
-  return Number(order.subtotal || 0) * PLATFORM_FEE_RATE;
-}
-
-export function farmerPayout(order: Order): number {
-  return Number(order.subtotal || 0) - platformFee(order);
-}
-
 /* -----------------------------
    Normal order pipeline
 ----------------------------- */
-export const PIPELINE: OrderStatus[] = [
+export const PIPELINE: OrderPipelineStep[] = [
   'PLACED',
   'CONFIRMED',
-  'PROCESSING',
+  'PICKED_UP',
   'IN_TRANSIT',
   'DELIVERED',
   'COMPLETED',
