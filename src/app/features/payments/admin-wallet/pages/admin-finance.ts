@@ -82,11 +82,15 @@ export class AdminFinancePage implements OnDestroy {
   readonly wallets = signal<Page<SellerWallet>>(emptyPage());
   readonly settlements = signal<Page<PendingSettlement>>(emptyPage());
   readonly withdrawals = signal<Page<Withdrawal>>(emptyPage());
+  readonly payoutActionId = signal<string | null>(null);
+  readonly rejectingPayoutId = signal<string | null>(null);
   readonly transactions = signal<Page<WalletTransaction>>(emptyPage());
   readonly reconciliation = signal<ReconciliationSummary | null>(null);
   settings: WalletSettingsRequest = { ...EMPTY_SETTINGS };
 
   query = '';
+  payoutStatus = '';
+  rejectionReason = '';
   period: DateRangeKey = '30d';
   page = 0;
 
@@ -109,6 +113,9 @@ export class AdminFinancePage implements OnDestroy {
       this.walletType.set(nextWalletType);
       this.page = 0;
       this.query = '';
+      this.payoutStatus = '';
+      this.rejectingPayoutId.set(null);
+      this.rejectionReason = '';
       void this.load();
     });
   }
@@ -226,6 +233,7 @@ export class AdminFinancePage implements OnDestroy {
     return {
       ...EMPTY_FILTER,
       q: this.query.trim(),
+      status: this.screen() === 'withdrawals' ? this.payoutStatus : '',
       page: this.page,
       size: 20,
       from: range?.from ?? '',
@@ -251,8 +259,54 @@ export class AdminFinancePage implements OnDestroy {
 
   withdrawalCount(status: string): number {
     return this.withdrawals().content.filter(
-      (item) => String(item.status).toUpperCase() === status,
+      (item) =>
+        String(item.status).toUpperCase() === status ||
+        (status === 'PAID' && String(item.status).toUpperCase() === 'COMPLETED'),
     ).length;
+  }
+
+  startRejectingPayout(id: string): void {
+    this.rejectingPayoutId.set(id);
+    this.rejectionReason = '';
+  }
+
+  cancelRejectingPayout(): void {
+    this.rejectingPayoutId.set(null);
+    this.rejectionReason = '';
+  }
+
+  approvePayout(id: string): Promise<void> {
+    return this.performPayoutAction(id, () => this.api.approveWithdrawal(id, {}));
+  }
+
+  async rejectPayout(id: string): Promise<void> {
+    const reason = this.rejectionReason.trim();
+    if (!reason) {
+      this.error.set('Enter a reason before rejecting this payout.');
+      return;
+    }
+    await this.performPayoutAction(id, () =>
+      this.api.rejectWithdrawal(id, { notes: reason }),
+    );
+  }
+
+  initiatePayout(id: string): Promise<void> {
+    return this.performPayoutAction(id, () => this.api.processWithdrawal(id, {}));
+  }
+
+  private async performPayoutAction(id: string, action: () => Promise<Withdrawal>): Promise<void> {
+    this.payoutActionId.set(id);
+    this.error.set(null);
+    try {
+      await action();
+      this.rejectingPayoutId.set(null);
+      this.rejectionReason = '';
+      await this.load();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Unable to update the payout.');
+    } finally {
+      this.payoutActionId.set(null);
+    }
   }
 
   walletStatusTone(status: string): string {

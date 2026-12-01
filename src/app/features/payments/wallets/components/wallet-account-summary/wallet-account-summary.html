@@ -21,8 +21,15 @@
   <app-wallet-balance-card
     label="Pending"
     [value]="money(wallet()?.pendingBalance)"
-    hint="Not payable yet"
+    hint="Awaiting delivery confirmation"
     tone="amber"
+    [loading]="loading() && !wallet()"
+  />
+  <app-wallet-balance-card
+    label="Processing"
+    [value]="money(wallet()?.processingBalance)"
+    hint="Payout in progress"
+    tone="blue"
     [loading]="loading() && !wallet()"
   />
   <app-wallet-balance-card

@@ -25,6 +25,7 @@
             Available {{ arrow('availableBalance') }}
           </th>
           <th class="num" scope="col">Pending</th>
+          <th class="num" scope="col">Processing</th>
           <th
             class="sortable num"
             scope="col"
@@ -45,7 +46,7 @@
         @if (loading() && !rows().length) {
           @for (p of placeholders; track p) {
             <tr aria-hidden="true">
-              <td colspan="9"><span class="skeleton" style="height: 14px"></span></td>
+              <td colspan="10"><span class="skeleton" style="height: 14px"></span></td>
             </tr>
           }
         } @else {
@@ -57,6 +58,7 @@
               <td>{{ typeLabel(w.sellerType) }}</td>
               <td class="num mono strong">{{ kes(w.availableBalance) }}</td>
               <td class="num mono">{{ kes(w.pendingBalance) }}</td>
+              <td class="num mono">{{ kes(w.processingBalance) }}</td>
               <td class="num mono">{{ kes(w.totalEarned) }}</td>
               <td class="num mono">{{ kes(w.totalPaidOut) }}</td>
               <td class="mono muted">{{ date(w.lastPayoutAt) }}</td>
@@ -71,7 +73,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="9" class="empty">No seller wallets match your search.</td>
+              <td colspan="10" class="empty">No seller wallets match your search.</td>
             </tr>
           }
         }

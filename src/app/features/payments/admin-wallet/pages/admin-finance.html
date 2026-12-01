@@ -39,7 +39,7 @@
       <article class="metric-card"><span>Total collections</span><strong>{{ money(overview()?.totalCollections) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Seller payables</span><strong>{{ money(overview()?.sellerPayables) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Settled funds</span><strong>{{ money(overview()?.settledFunds) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Platform revenue</span><strong>{{ money(overview()?.platformRevenue) }}</strong><small>Backend dashboard</small></article>
+      <article class="metric-card"><span>Platform revenue</span><strong>{{ money(overview()?.platformRevenue) }}</strong><small>Commission + delivery fees</small></article>
       <article class="metric-card"><span>Pending payouts</span><strong>{{ money(overview()?.pendingPayouts) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Total payouts</span><strong>{{ money(overview()?.totalPayouts) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Open refunds</span><strong>{{ money(overview()?.openRefunds) }}</strong><small>Backend dashboard</small></article>
@@ -74,12 +74,12 @@
       </form>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Seller</th><th>Type / wallet</th><th class="numeric">Available</th><th class="numeric">Pending</th><th class="numeric">Lifetime</th><th>Status</th></tr></thead>
+          <thead><tr><th>Seller</th><th>Type / wallet</th><th class="numeric">Available</th><th class="numeric">Pending delivery</th><th class="numeric">Processing</th><th class="numeric">Lifetime</th><th class="numeric">Paid out</th><th>Status</th></tr></thead>
           <tbody>
             @for (wallet of wallets().content; track wallet.sellerId) {
-              <tr><td class="primary-text">{{ wallet.sellerName || '—' }}<small>{{ wallet.phone || '—' }}</small></td><td>{{ wallet.sellerType || walletType() || '—' }}<small>{{ wallet.sellerId || '—' }}</small></td><td class="numeric">{{ money(wallet.availableBalance) }}</td><td class="numeric pending">{{ money(wallet.pendingBalance) }}</td><td class="numeric">{{ money(wallet.totalEarned) }}</td><td><span [class]="'badge ' + walletStatusTone(wallet.status || '')">{{ txnLabel(wallet.status || '') }}</span></td></tr>
+              <tr><td class="primary-text">{{ wallet.sellerName || '—' }}<small>{{ wallet.phone || '—' }}</small></td><td>{{ wallet.sellerType || walletType() || '—' }}<small>{{ wallet.sellerId || '—' }}</small></td><td class="numeric">{{ money(wallet.availableBalance) }}</td><td class="numeric pending">{{ money(wallet.pendingBalance) }}</td><td class="numeric">{{ money(wallet.processingBalance) }}</td><td class="numeric">{{ money(wallet.totalEarned) }}</td><td class="numeric">{{ money(wallet.totalPaidOut) }}</td><td><span [class]="'badge ' + walletStatusTone(wallet.status || '')">{{ txnLabel(wallet.status || '') }}</span></td></tr>
             } @empty {
-              <tr><td class="empty" colspan="6">No wallet records found.</td></tr>
+              <tr><td class="empty" colspan="8">No wallet records found.</td></tr>
             }
           </tbody>
         </table>
@@ -110,20 +110,43 @@
     <section class="metric-grid compact-grid">
       <article class="metric-card"><span>Pending requests</span><strong>{{ withdrawalCount('PENDING') }}</strong><small>On this page</small></article>
       <article class="metric-card"><span>Processing</span><strong>{{ withdrawalCount('PROCESSING') }}</strong><small>On this page</small></article>
-      <article class="metric-card"><span>Successfully paid</span><strong>{{ withdrawalCount('COMPLETED') }}</strong><small>On this page</small></article>
+      <article class="metric-card"><span>Successfully paid</span><strong>{{ withdrawalCount('PAID') }}</strong><small>On this page</small></article>
       <article class="metric-card"><span>Failed withdrawals</span><strong>{{ withdrawalCount('FAILED') }}</strong><small>On this page</small></article>
     </section>
     <section class="panel table-panel">
       <form class="toolbar" (ngSubmit)="search()">
         <label class="search"><span class="sr-only">Search withdrawals</span><input type="search" name="query" placeholder="Search by reference or account holder…" [(ngModel)]="query" /></label>
         <button class="button quiet" type="submit">Search</button>
+        <select aria-label="Payout status" name="payoutStatus" [(ngModel)]="payoutStatus" (ngModelChange)="search()">
+          <option value="">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="PROCESSING">Processing</option><option value="PAID">Paid</option><option value="REJECTED">Rejected</option><option value="FAILED">Failed</option>
+        </select>
         <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
       </form>
       <div class="table-scroll">
-        <table><thead><tr><th>Reference</th><th>Account holder</th><th>Type</th><th class="numeric">Amount</th><th>M-Pesa</th><th>Requested</th><th>Status</th></tr></thead>
+        <table><thead><tr><th>Reference</th><th>Account holder</th><th>Type</th><th class="numeric">Amount</th><th>M-Pesa</th><th>Requested</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>@for (item of withdrawals().content; track item.id) {
-            <tr><td class="primary-text">{{ item.reference || '—' }}</td><td>Seller {{ item.metadata?.['sellerId'] || '—' }}</td><td>{{ item.method || '—' }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ item.phone || '—' }}</td><td>{{ date(item.requestedAt) }}</td><td><span [class]="'badge ' + withdrawalTone(item.status || '')">{{ withdrawalLabel(item.status || '') }}</span></td></tr>
-          } @empty { <tr><td class="empty" colspan="7">No withdrawal requests found.</td></tr> }</tbody>
+            <tr>
+              <td class="primary-text">{{ item.reference || '—' }}</td><td>Seller {{ item.metadata?.['sellerId'] || '—' }}</td><td>{{ item.method || '—' }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ item.phone || '—' }}</td><td>{{ date(item.requestedAt) }}</td><td><span [class]="'badge ' + withdrawalTone(item.status || '')">{{ withdrawalLabel(item.status || '') }}</span></td>
+              <td class="payout-actions">
+                @if (item.status === 'PENDING') {
+                  <button class="button primary" type="button" [disabled]="payoutActionId() !== null" (click)="approvePayout(item.id)">{{ payoutActionId() === item.id ? 'Approving…' : 'Approve' }}</button>
+                  @if (rejectingPayoutId() === item.id) {
+                    <form class="reject-form" (ngSubmit)="rejectPayout(item.id)">
+                      <input type="text" name="rejectionReason-{{ item.id }}" aria-label="Rejection reason" placeholder="Reason for rejection" [(ngModel)]="rejectionReason" required />
+                      <button class="button" type="submit" [disabled]="!rejectionReason.trim() || payoutActionId() !== null">Confirm reject</button>
+                      <button class="button quiet" type="button" (click)="cancelRejectingPayout()">Cancel</button>
+                    </form>
+                  } @else {
+                    <button class="button quiet" type="button" [disabled]="payoutActionId() !== null" (click)="startRejectingPayout(item.id)">Reject</button>
+                  }
+                } @else if (item.status === 'APPROVED') {
+                  <button class="button primary" type="button" [disabled]="payoutActionId() !== null" (click)="initiatePayout(item.id)">{{ payoutActionId() === item.id ? 'Sending…' : 'Send via M-Pesa' }}</button>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          } @empty { <tr><td class="empty" colspan="8">No withdrawal requests found.</td></tr> }</tbody>
         </table>
       </div>
       <footer class="table-footer"><span>Showing {{ withdrawals().content.length }} of {{ withdrawals().totalElements }} records</span><div class="pager"><button class="button quiet" [disabled]="page <= 0 || loading()" (click)="changePage(page - 1)">‹</button><span>Page {{ page + 1 }}{{ withdrawals().totalPages ? ' of ' + withdrawals().totalPages : '' }}</span><button class="button quiet" [disabled]="page + 1 >= withdrawals().totalPages || loading()" (click)="changePage(page + 1)">›</button></div></footer>
@@ -163,7 +186,7 @@
     </section>
     <section class="overview-grid">
       <article class="panel allocation-panel"><div class="panel-heading"><div><h2>Finance totals</h2><p>Values returned by the backend reconciliation summary</p></div></div>
-        <ul class="allocation-list detailed"><li><span>Total collections</span><strong>{{ money(reconciliation()?.totalCollections) }}</strong></li><li><span>Total payouts</span><strong>{{ money(reconciliation()?.totalPayouts) }}</strong></li><li><span>Pending payouts</span><strong>{{ money(reconciliation()?.pendingPayouts) }}</strong></li><li><span>Platform revenue</span><strong>{{ money(reconciliation()?.platformRevenue) }}</strong></li></ul>
+        <ul class="allocation-list detailed"><li><span>Total collections</span><strong>{{ money(reconciliation()?.totalCollections) }}</strong></li><li><span>Total payouts</span><strong>{{ money(reconciliation()?.totalPayouts) }}</strong></li><li><span>Pending payouts</span><strong>{{ money(reconciliation()?.pendingPayouts) }}</strong></li><li><span>Platform revenue (commission + delivery fees)</span><strong>{{ money(reconciliation()?.platformRevenue) }}</strong></li></ul>
       </article>
       <article class="panel exceptions"><div class="panel-heading"><div><h2>Exceptions requiring review</h2><p>Records reported by the reconciliation service</p></div></div>
         <div class="exception-row"><span>Discrepancies</span><strong>{{ reconciliation()?.discrepancies ?? '—' }}</strong></div>

@@ -4,7 +4,7 @@ import { SellerWallet, sellerTypeLabel } from '../../models/seller-wallet.model'
 import { statusLabel, statusTone } from '../../models/wallet-transaction.model';
 import { WalletBalanceCard } from '../wallet-balance-card/wallet-balance-card';
 
-/** Header for one seller: who they are and their four balances. */
+/** Header for one seller: who they are and their wallet balances. */
 @Component({
   selector: 'app-wallet-account-summary',
   standalone: true,

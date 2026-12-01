@@ -68,6 +68,7 @@ interface BackendSellerWallet {
   sellerType: string;
   pendingBalance: number;
   availableBalance: number;
+  processingBalance: number;
   totalPaid: number;
   totalEarned: number;
   status: string;
@@ -379,6 +380,7 @@ function mapSellerWallet(wallet: BackendSellerWallet): SellerWallet {
     phone: wallet.sellerPhone,
     availableBalance: wallet.availableBalance,
     pendingBalance: wallet.pendingBalance,
+    processingBalance: wallet.processingBalance,
     totalEarned: wallet.totalEarned,
     totalPaidOut: wallet.totalPaid,
     status: wallet.status,
@@ -471,7 +473,7 @@ function mapPayout(payout: BackendPayout): Withdrawal {
     amount: payout.amount,
     method: payout.payoutMethod,
     phone: payout.destinationSnapshot,
-    status: payout.status === 'PAID' ? 'COMPLETED' : payout.status,
+    status: payout.status,
     requestedAt: payout.createdAt,
     processedAt: payout.updatedAt,
     completedAt: payout.paidAt,

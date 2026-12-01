@@ -7,7 +7,8 @@ export interface SellerWallet {
   sellerType: SellerType | string;
   phone?: string | null;
   availableBalance: number; // earned and ready to pay out
-  pendingBalance: number; // earned but not yet payable (order not completed, or month still open)
+  pendingBalance: number; // earned but not yet payable while awaiting delivery confirmation
+  processingBalance?: number; // reserved for a payout in progress
   totalEarned: number;
   totalPaidOut: number;
   currency?: string;

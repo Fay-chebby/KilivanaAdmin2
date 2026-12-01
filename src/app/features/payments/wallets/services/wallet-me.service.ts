@@ -25,6 +25,7 @@ interface BackendWallet {
   sellerType: string;
   availableBalance: number;
   pendingBalance: number;
+  processingBalance: number;
   totalEarned: number;
   totalPaid: number;
   status: string;
@@ -168,6 +169,7 @@ function mapWallet(wallet: BackendWallet): WalletSummary {
     ownerId: String(wallet.sellerId),
     availableBalance: wallet.availableBalance,
     pendingBalance: wallet.pendingBalance,
+    processingBalance: wallet.processingBalance,
     lifetimeEarnings: wallet.totalEarned,
     totalWithdrawn: wallet.totalPaid,
     status: wallet.status,

@@ -15,6 +15,20 @@
   align-items: center;
 }
 
+.payout-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.reject-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .page-header {
   justify-content: space-between;
   gap: 20px;

@@ -8,6 +8,7 @@ export interface WalletSummary {
   ownerPhone?: string | null;
   availableBalance: number;
   pendingBalance: number;
+  processingBalance?: number;
   lifetimeEarnings: number;
   totalWithdrawn: number;
   currency?: string;
@@ -224,6 +225,7 @@ export const WITHDRAWAL_STATUS_LABEL: Record<string, string> = {
   PROCESSING: 'Processing',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
+  PAID: 'Paid',
   COMPLETED: 'Completed',
   FAILED: 'Failed',
   CANCELLED: 'Cancelled',
@@ -240,6 +242,7 @@ export const WITHDRAWAL_STATUS_TONE: Record<
   PROCESSING: 'blue',
   APPROVED: 'blue',
   REJECTED: 'red',
+  PAID: 'green',
   COMPLETED: 'green',
   FAILED: 'red',
   CANCELLED: 'gray',
