@@ -159,6 +159,89 @@
   }
 }
 
+.withdrawal-approval-panel {
+  padding: 18px;
+  background: #fffbf2;
+  border: 1px solid #f0dfb8;
+  border-left: 4px solid #c58a2d;
+  border-radius: 10px;
+}
+
+.withdrawal-approval-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 6px 0 0;
+    color: #493713;
+    font-size: 15px;
+    font-weight: 750;
+  }
+
+  p {
+    margin: 5px 0 0;
+    color: #786b51;
+    font-size: 11px;
+  }
+}
+
+.withdrawal-notice-type {
+  color: #9a6b1f;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.6px;
+}
+
+.withdrawal-details-error {
+  margin: 12px 0 0;
+  color: #8a5a17;
+  font-size: 11px;
+}
+
+.withdrawal-approval-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.withdrawal-approval-item {
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #f0e8d8;
+  border-radius: 8px;
+
+  p {
+    margin: 0;
+    color: #344638;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  ul {
+    display: grid;
+    gap: 5px;
+    margin: 10px 0;
+    padding-left: 18px;
+    color: #627064;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+}
+
+.withdrawal-review-link {
+  color: #176b3a;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 /* =================================
    STATISTICS
 ================================= */
