@@ -54,6 +54,17 @@ describe('OrderPipeline', () => {
     expect(emitted).toEqual(['PICKED_UP']);
   });
 
+  it('should not allow delivery completion from an order status update', () => {
+    fixture.componentRef.setInput('deliveryStatus', 'IN_TRANSIT');
+    fixture.detectChanges();
+
+    const deliveredStep = Array.from(
+      fixture.nativeElement.querySelectorAll('button.pipeline-step'),
+    ).find((button: HTMLButtonElement) => button.textContent?.includes('DELIVERED'));
+
+    expect(deliveredStep?.disabled).toBeTrue();
+  });
+
   it('should check the final stage when the order is completed', () => {
     fixture.componentRef.setInput('status', 'COMPLETED');
     fixture.componentRef.setInput('deliveryStatus', 'DELIVERED');

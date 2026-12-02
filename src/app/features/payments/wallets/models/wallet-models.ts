@@ -63,7 +63,7 @@ export interface PendingSettlement {
   status: string;
   settlementDate?: string | null;
   createdAt: string;
-  shipmentId?: string | null;
+  logisticsJobId?: string | null;
 }
 
 export interface PendingSettlementPage {
@@ -172,43 +172,6 @@ export interface WalletSettingsRequest {
   minWithdrawal: number;
   maxWithdrawal: number;
   notificationPreferences: Record<string, boolean>;
-}
-
-export interface DeliveryOTPRequest {
-  shipmentId: string;
-}
-
-export interface DeliveryOTPResponse {
-  shipmentId: string;
-  otpRequested: boolean;
-  message: string;
-  requestedAt: string;
-}
-
-export interface DeliveryConfirmRequest {
-  shipmentId: string;
-  otp: string;
-}
-
-export interface DeliveryConfirmResponse {
-  shipmentId: string;
-  deliveryConfirmed: boolean;
-  settlementTriggered: boolean;
-  message: string;
-  confirmedAt: string;
-}
-
-export interface DeliveryStatus {
-  shipmentId: string;
-  status: string;
-  otpRequested: boolean;
-  otpConfirmed: boolean;
-  deliveryConfirmed: boolean;
-  settlementStatus: string;
-  settlementAmount?: number | null;
-  settledAt?: string | null;
-  buyerName?: string | null;
-  driverName?: string | null;
 }
 
 export const WALLET_TYPE_LABEL: Record<string, string> = {

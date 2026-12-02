@@ -8,17 +8,17 @@ export interface ApiResponse<T> {
 }
 
 export type JobStatus =
-  | 'pending_assignment'
-  | 'assigned'
-  | 'accepted'
-  | 'en_route_to_pickup'
-  | 'arrived_at_pickup'
-  | 'picked_up'
-  | 'in_transit'
-  | 'arrived_at_destination'
-  | 'delivered'
-  | 'cancelled'
-  | 'failed';
+  | 'PENDING_ASSIGNMENT'
+  | 'ASSIGNED'
+  | 'ACCEPTED'
+  | 'EN_ROUTE_TO_PICKUP'
+  | 'ARRIVED_AT_PICKUP'
+  | 'PICKED_UP'
+  | 'IN_TRANSIT'
+  | 'ARRIVED_AT_DESTINATION'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'FAILED';
 
 export interface LogisticsJob {
   id: number;
@@ -45,6 +45,20 @@ export interface LogisticsJob {
   cancellationReason?: string | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface BuyerDeliverySummary {
+  orderId: number;
+  orderStatus: string;
+  deliveries: {
+    deliveryJobId: number;
+    status: JobStatus | string;
+    destinationType?: string;
+    assignedAt?: string | null;
+    acceptedAt?: string | null;
+    pickedUpAt?: string | null;
+    completedAt?: string | null;
+  }[];
 }
 
 export interface TrackingEvent {
@@ -168,30 +182,21 @@ export interface ActionResult {
   message: string;
 }
 
-export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
-  pending: 'Needs Driver',
-  assigned: 'Awaiting Pickup',
-  in_transit: 'In Transit',
-  arrived: 'Arrived',
-  delivered: 'Delivered',
-  failed: 'Failed',
-};
-
 export function toUiStatus(s: JobStatus): DeliveryStatus {
-  switch (s) {
-    case 'pending_assignment':
+  switch (s.toUpperCase()) {
+    case 'PENDING_ASSIGNMENT':
       return 'pending';
-    case 'assigned':
-    case 'accepted':
-    case 'en_route_to_pickup':
-    case 'arrived_at_pickup':
+    case 'ASSIGNED':
+    case 'ACCEPTED':
+    case 'EN_ROUTE_TO_PICKUP':
+    case 'ARRIVED_AT_PICKUP':
       return 'assigned';
-    case 'picked_up':
-    case 'in_transit':
+    case 'PICKED_UP':
+    case 'IN_TRANSIT':
       return 'in_transit';
-    case 'arrived_at_destination':
+    case 'ARRIVED_AT_DESTINATION':
       return 'arrived';
-    case 'delivered':
+    case 'DELIVERED':
       return 'delivered';
     default:
       return 'failed'; // cancelled | failed
@@ -207,22 +212,22 @@ const EVENT_KEY: Partial<Record<DeliveryStatus, EventKey>> = {
 };
 
 export function eventKeyOf(s: JobStatus): EventKey | null {
-  if (s === 'picked_up') return 'picked_up';
+  if (s.toUpperCase() === 'PICKED_UP') return 'picked_up';
   return EVENT_KEY[toUiStatus(s)] ?? null;
 }
 
 export const EVENT_LABEL: Record<JobStatus, string> = {
-  pending_assignment: 'Waiting for a driver',
-  assigned: 'Driver assigned',
-  accepted: 'Driver accepted the job',
-  en_route_to_pickup: 'Driver heading to the farm',
-  arrived_at_pickup: 'Driver at the farm',
-  picked_up: 'Picked up at farm',
-  in_transit: 'On the way',
-  arrived_at_destination: 'Driver arrived',
-  delivered: 'Delivered. Code confirmed by buyer',
-  cancelled: 'Delivery cancelled',
-  failed: 'Delivery failed',
+  PENDING_ASSIGNMENT: 'Waiting for a driver',
+  ASSIGNED: 'Driver assigned',
+  ACCEPTED: 'Driver accepted the job',
+  EN_ROUTE_TO_PICKUP: 'Driver heading to the farm',
+  ARRIVED_AT_PICKUP: 'Driver at the farm',
+  PICKED_UP: 'Picked up at farm',
+  IN_TRANSIT: 'On the way',
+  ARRIVED_AT_DESTINATION: 'Driver arrived',
+  DELIVERED: 'Delivered. Code confirmed by buyer',
+  CANCELLED: 'Delivery cancelled',
+  FAILED: 'Delivery failed',
 };
 
 /** Date shown in the ETA column: expected arrival, or the delivery date once delivered. */
@@ -235,6 +240,7 @@ export function etaDate(d: Delivery): Date | null {
 export function codeState(c: DeliveryCode): string {
   if (c.used) return 'Verified';
   if (c.locked) return 'Locked, too many wrong attempts';
+  if (!c.expiresAt) return 'No code to verify';
   if (c.expiresAt && Date.parse(c.expiresAt) < Date.now()) return 'Expired';
   return c.attempts ? `Active, ${c.attempts} wrong attempt(s)` : 'Active';
 }
@@ -261,7 +267,8 @@ export function toDelivery(
   fix?: DriverLocation | null,
   pod?: ProofOfDeliveryDto | null,
 ): Delivery {
-  const status = toUiStatus(job.status);
+  const rawStatus = job.status.toUpperCase() as JobStatus;
+  const status = toUiStatus(rawStatus);
   const origin = pt(job.pickupLatitude, job.pickupLongitude);
   const destination = pt(job.destinationLatitude, job.destinationLongitude);
   const done = status === 'delivered';
@@ -278,8 +285,15 @@ export function toDelivery(
   const chrono = [...events].sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
   const evs: DeliveryEvent[] = [];
   for (const e of chrono) {
-    const key = eventKeyOf(e.status);
-    if (key) evs.push({ key, label: e.note?.trim() || EVENT_LABEL[e.status], at: e.recordedAt });
+    const eventStatus = e.status.toUpperCase() as JobStatus;
+    const key = eventKeyOf(eventStatus);
+    if (key) {
+      evs.push({
+        key,
+        label: e.note?.trim() || EVENT_LABEL[eventStatus],
+        at: e.recordedAt,
+      });
+    }
   }
 
   return {
@@ -302,7 +316,7 @@ export function toDelivery(
       plate: driver?.plateNumber ?? '—',
     },
     status,
-    rawStatus: job.status,
+    rawStatus,
     progress,
     position,
     hasLivePosition: !!fix,

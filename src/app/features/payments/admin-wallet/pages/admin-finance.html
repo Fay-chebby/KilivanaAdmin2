@@ -91,14 +91,14 @@
   @if (screen() === 'settlements') {
     <section class="panel table-panel">
       <form class="toolbar" (ngSubmit)="search()">
-        <label class="search"><span class="sr-only">Search settlements</span><input type="search" name="query" placeholder="Search by reference or name…" [(ngModel)]="query" /></label>
+        <label class="search"><span class="sr-only">Search settlements</span><input type="search" name="query" placeholder="Search by settlement, delivery job ID or seller…" [(ngModel)]="query" /></label>
         <button class="button quiet" type="submit">Search</button>
         <select aria-label="Date range" [ngModel]="period" name="period" (ngModelChange)="setPeriod($event)"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>
       </form>
       <div class="table-scroll">
-        <table><thead><tr><th>Settlement / shipment</th><th>Seller</th><th class="numeric">Seller net</th><th>Settlement date</th><th>Settlement status</th></tr></thead>
+        <table><thead><tr><th>Settlement / delivery job</th><th>Seller</th><th class="numeric">Seller net</th><th>Settlement date</th><th>Settlement status</th></tr></thead>
           <tbody>@for (item of settlements().content; track item.id) {
-            <tr><td class="primary-text">{{ item.settlementReference }}<small>{{ item.shipmentId || '—' }}</small></td><td>{{ item.sellerName || (item.sellerId ? 'Seller ' + item.sellerId : '—') }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ date(item.settlementDate) }}</td><td><span [class]="'badge ' + txnTone(item.status || '')">{{ txnLabel(item.status || '') }}</span></td></tr>
+            <tr><td class="primary-text">{{ item.settlementReference }}<small>{{ item.logisticsJobId || '—' }}</small></td><td>{{ item.sellerName || (item.sellerId ? 'Seller ' + item.sellerId : '—') }}</td><td class="numeric">{{ money(item.amount) }}</td><td>{{ date(item.settlementDate) }}</td><td><span [class]="'badge ' + txnTone(item.status || '')">{{ txnLabel(item.status || '') }}</span></td></tr>
           } @empty { <tr><td class="empty" colspan="5">No pending settlements found.</td></tr> }</tbody>
         </table>
       </div>

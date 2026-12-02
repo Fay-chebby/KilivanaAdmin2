@@ -1,14 +1,17 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 
 import { CurrencyKshPipe } from '../../../../shared/pipes/currency-kes-pipe';
 
 import { OrderItemsTable } from '../../components/order-items-table/order-items-table';
 import { OrderPipeline } from '../../components/order-pipeline/order-pipeline';
 import { OrderTimeline } from '../../components/order-timeline/order-timeline';
-import { AssignDriverDialog } from '../../components/assign-driver-dialog/assign-driver-dialog';
+import {
+  AssignDriverDialog,
+  DriverJobSelection,
+} from '../../components/assign-driver-dialog/assign-driver-dialog';
 import { DeliveryService } from '../../../logistics/services/delivery.service';
 
 import {
@@ -23,6 +26,7 @@ import {
   ORDER_STATUS_META,
   PAYMENT_META,
 } from '../../models/order.model';
+import { LogisticsJob } from '../../../logistics/models/delivery.model';
 
 import { OrderService } from '../../services/order.service';
 
@@ -71,12 +75,30 @@ export class OrderDetails {
 
   protected readonly assigningDriver = signal(false);
 
+  protected readonly loadingJobs = signal(false);
+
   protected readonly showAssignDriver = signal(false);
+  protected readonly assignedJob = signal<LogisticsJob | null>(null);
+  protected readonly assignedDriverId = signal<number | null>(null);
+  protected readonly jobs = signal<LogisticsJob[]>([]);
+  protected readonly pendingJobs = computed(() =>
+    this.jobs().filter((job) => job.status.toUpperCase() === 'PENDING_ASSIGNMENT'),
+  );
 
   protected readonly driverAssigned = () => {
     const currentOrder = this.order();
+    const jobs = this.jobs();
+
+    if (jobs.length > 0) {
+      return jobs.every(
+        (job) =>
+          job.driverId != null &&
+          !['PENDING_ASSIGNMENT', 'CANCELLED', 'FAILED'].includes(job.status.toUpperCase()),
+      );
+    }
 
     return (
+      this.assignedDriverId() != null ||
       currentOrder?.driverId != null ||
       currentOrder?.delivery?.driverId != null ||
       currentOrder?.delivery?.driver != null ||
@@ -126,6 +148,7 @@ export class OrderDetails {
         next: (response) => {
           if (response.success && response.data) {
             this.order.set(response.data);
+            void this.loadOrderJobs();
           } else {
             this.order.set(null);
 
@@ -217,6 +240,11 @@ export class OrderDetails {
       return;
     }
 
+    if (nextStatus === 'DELIVERED') {
+      this.error.set('A delivery can only be completed by filing proof of delivery.');
+      return;
+    }
+
     if (nextStatus === 'PICKED_UP') {
       void this.confirmPickup(currentOrder);
       return;
@@ -305,9 +333,23 @@ export class OrderDetails {
      Open driver dialog
   ----------------------------- */
 
-  protected openAssignDriver(): void {
+  protected async openAssignDriver(): Promise<void> {
     this.error.set(null);
-    this.showAssignDriver.set(true);
+    this.loadingJobs.set(true);
+
+    try {
+      const jobs = await this.deliveryService.getJobsForOrder(this.id);
+      this.setJobs(jobs);
+
+      this.showAssignDriver.set(true);
+    } catch (error) {
+      console.error('Failed to load order delivery jobs:', error);
+      this.error.set(
+        error instanceof Error ? error.message : 'Unable to load delivery jobs for this order.',
+      );
+    } finally {
+      this.loadingJobs.set(false);
+    }
   }
 
   /* -----------------------------
@@ -322,11 +364,20 @@ export class OrderDetails {
      Assign driver
   ----------------------------- */
 
-  protected handleDriverAssignment(driverId: string | number): void {
-    const numericDriverId = Number(driverId);
+  protected async handleDriverAssignment(selection: DriverJobSelection): Promise<void> {
+    const numericDriverId = Number(selection.driverId);
 
     if (!Number.isInteger(numericDriverId) || numericDriverId <= 0) {
       this.error.set('Please select a valid driver.');
+      return;
+    }
+
+    const job = selection.jobId == null
+      ? undefined
+      : this.pendingJobs().find((candidate) => candidate.id === selection.jobId);
+
+    if (selection.jobId != null && !job) {
+      this.error.set('The selected delivery job is no longer pending. Refresh and try again.');
       return;
     }
 
@@ -338,42 +389,56 @@ export class OrderDetails {
     this.error.set(null);
     this.actionMessage.set(null);
 
-    this.service
-      .assignDriver(this.id, numericDriverId)
-      .pipe(finalize(() => this.assigningDriver.set(false)))
-      .subscribe({
-        next: (response) => {
-          if (!response.success) {
-            this.error.set(response.message || 'The driver could not be assigned.');
-            return;
-          }
+    try {
+      if (job) {
+        const result = await this.deliveryService.assign(String(job.id), numericDriverId);
 
-          this.showAssignDriver.set(false);
+        if (!result.ok) {
+          this.error.set(result.message);
+          return;
+        }
 
-          this.actionMessage.set('Driver assigned successfully.');
+        this.actionMessage.set(result.message);
+      } else {
+        const response = await firstValueFrom(this.service.assignDriver(this.id, numericDriverId));
 
-          this.loadOrder();
-          this.service.refresh();
-        },
+        if (!response.success) {
+          this.error.set(response.message || 'The driver could not be assigned.');
+          return;
+        }
 
-        error: (err) => {
-          console.error('Driver assignment failed:', {
-            status: err.status,
-            url: err.url,
-            backendError: err.error,
-            message: err.error?.message,
-            details: err.error?.error?.details,
-          });
+        this.actionMessage.set(response.message || 'Driver assigned successfully.');
+      }
 
-          const message =
-            err?.error?.error?.details ||
-            err?.error?.message ||
-            err?.error?.error?.message ||
-            'Unable to assign the driver. Please try again.';
+      this.assignedDriverId.set(numericDriverId);
+      this.showAssignDriver.set(false);
 
-          this.error.set(typeof message === 'string' ? message : JSON.stringify(message));
-        },
-      });
+      await this.loadOrderJobs();
+      this.loadOrder();
+      this.service.refresh();
+    } catch (error) {
+      console.error('Delivery job driver assignment failed:', error);
+      this.error.set(
+        error instanceof Error ? error.message : 'Unable to assign the driver. Please try again.',
+      );
+    } finally {
+      this.assigningDriver.set(false);
+    }
+  }
+
+  private async loadOrderJobs(): Promise<void> {
+    try {
+      this.setJobs(await this.deliveryService.getJobsForOrder(this.id));
+    } catch (error) {
+      console.error('Failed to refresh order delivery jobs:', error);
+    }
+  }
+
+  private setJobs(jobs: LogisticsJob[]): void {
+    this.jobs.set(jobs);
+    const assigned = jobs.find((job) => job.driverId != null);
+    this.assignedJob.set(assigned ?? null);
+    this.assignedDriverId.set(assigned?.driverId ?? null);
   }
   ///calculate distance
   /**

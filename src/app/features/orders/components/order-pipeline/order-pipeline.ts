@@ -74,6 +74,11 @@ export class OrderPipeline {
       return false;
     }
 
+    // Delivery completion is set by the accepted proof of delivery.
+    if (step === 'DELIVERED') {
+      return false;
+    }
+
     // A driver must be assigned before pickup or transit.
     if ((step === 'PICKED_UP' || step === 'IN_TRANSIT') && !this.driverAssigned()) {
       return false;

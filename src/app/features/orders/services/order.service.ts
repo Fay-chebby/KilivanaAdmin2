@@ -234,10 +234,6 @@ export class OrderService {
     });
   }
 
-  // =========================================================
-  // ASSIGN DRIVER
-  // =========================================================
-
   assignDriver(orderId: number, driverId: number) {
     const params = new HttpParams().set('driverId', driverId);
 

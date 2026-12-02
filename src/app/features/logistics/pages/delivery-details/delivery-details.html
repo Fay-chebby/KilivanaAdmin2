@@ -2,7 +2,8 @@
   <header class="head">
     <div>
       <h1>
-        SHP-{{ d.id }} <span [class]="'badge ' + d.status">{{ statusLabel[d.status] }}</span>
+        Job #{{ d.id }}
+        <span [class]="'badge ' + d.status">{{ d.rawStatus.replaceAll('_', ' ') }}</span>
       </h1>
       <p>
         Order <a [routerLink]="['/orders', d.orderId]">{{ d.orderCode ?? d.orderId }}</a> ·
@@ -119,10 +120,15 @@
               <button
                 type="button"
                 class="btn"
-                [disabled]="busy() || d.status !== 'arrived'"
+                [disabled]="
+                  busy() ||
+                  d.status !== 'arrived' ||
+                  d.deliveryCode.locked ||
+                  (!d.deliveryCode.used && !d.deliveryCode.expiresAt)
+                "
                 (click)="deliver(d)"
               >
-                Confirm delivery
+                File proof of delivery
               </button>
             </div>
           </div>

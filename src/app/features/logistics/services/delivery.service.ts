@@ -8,6 +8,7 @@ import {
   ActionResult,
   AdminDriver,
   ApiResponse,
+  BuyerDeliverySummary,
   Delivery,
   DriverLocation,
   LogisticsJob,
@@ -26,12 +27,12 @@ const API_HEADERS = new HttpHeaders({
 });
 
 const ACTIVE = new Set([
-  'accepted',
-  'en_route_to_pickup',
-  'arrived_at_pickup',
-  'picked_up',
-  'in_transit',
-  'arrived_at_destination',
+  'ACCEPTED',
+  'EN_ROUTE_TO_PICKUP',
+  'ARRIVED_AT_PICKUP',
+  'PICKED_UP',
+  'IN_TRANSIT',
+  'ARRIVED_AT_DESTINATION',
 ]);
 
 const POLL_MS = 10_000;
@@ -76,8 +77,8 @@ export class DeliveryService {
     return this._deliveries().find((d) => d.id === id);
   }
 
-  getByOrderId(orderId: string) {
-    return this._deliveries().find((d) => d.orderId === orderId);
+  getAllByOrderId(orderId: string) {
+    return this._deliveries().filter((d) => d.orderId === orderId);
   }
 
   // ---------- Loading ----------
@@ -89,7 +90,7 @@ export class DeliveryService {
     try {
       const [jobs, drivers] = await Promise.all([
         this.unwrap<LogisticsJob[]>(
-          this.http.get<ApiResponse<LogisticsJob[]>>(`${API_BASE}/admin/logistics/jobs`, {
+          this.http.get<ApiResponse<LogisticsJob[]>>(`${API_BASE}/logistics/jobs`, {
             headers: API_HEADERS,
           }),
         ),
@@ -139,22 +140,35 @@ export class DeliveryService {
 
   /** Load the logistics job associated with a buyer's order. */
   async loadForOrder(orderId: string): Promise<void> {
+    this.loading.set(true);
     this.error.set(null);
 
     try {
-      const jobs = await this.unwrap<LogisticsJob[]>(
-        this.http.get<ApiResponse<LogisticsJob[]>>(`${API_BASE}/logistics/jobs/order/${orderId}`, {
-          headers: API_HEADERS,
-        }),
+      const summary = await this.unwrap<BuyerDeliverySummary>(
+        this.http.get<ApiResponse<BuyerDeliverySummary>>(
+          `${API_BASE}/orders/${orderId}/tracking`,
+          { headers: API_HEADERS },
+        ),
       );
-
-      const latest = [...(jobs ?? [])].sort((a, b) => b.id - a.id)[0];
-
-      if (latest) {
-        await this.hydrate([latest], true);
-      }
+      const jobs = await Promise.all(
+        (summary.deliveries ?? []).map(({ deliveryJobId }) =>
+          this.unwrap<LogisticsJob>(
+            this.http.get<ApiResponse<LogisticsJob>>(
+              `${API_BASE}/logistics/jobs/${deliveryJobId}`,
+              { headers: API_HEADERS },
+            ),
+          ),
+        ),
+      );
+      await this.hydrate(jobs, true);
+      const jobIds = new Set(jobs.map((job) => job.id));
+      this._deliveries.update((current) =>
+        current.filter((delivery) => delivery.orderId !== orderId || jobIds.has(delivery.jobId)),
+      );
     } catch (e) {
       this.error.set(this.msg(e));
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -217,6 +231,15 @@ export class DeliveryService {
   }
 
   // ---------- Admin actions ----------
+  getJobsForOrder(orderId: number): Promise<LogisticsJob[]> {
+    return this.unwrap<LogisticsJob[]>(
+      this.http.get<ApiResponse<LogisticsJob[]>>(
+        `${API_BASE}/logistics/jobs/order/${orderId}`,
+        { headers: API_HEADERS },
+      ),
+    );
+  }
+
   assign(jobId: string, driverId: number): Promise<ActionResult> {
     return this.act(
       jobId,
@@ -252,21 +275,32 @@ export class DeliveryService {
     );
   }
 
-  /** Confirm pickup by updating the backend job status. */
+  /** Confirm pickup by advancing the backend job status. */
   confirmPickup(jobId: string): Promise<ActionResult> {
     return this.act(
       jobId,
       this.http.put<ApiResponse<LogisticsJob>>(`${API_BASE}/logistics/jobs/${jobId}/status`, null, {
         headers: API_HEADERS,
-        params: { status: 'picked_up' },
+        params: { status: 'PICKED_UP' },
       }),
       'Pickup confirmed. The order is now in transit.',
     );
   }
 
-  /** Confirm delivery using the buyer's six-digit OTP. */
+  /** Complete delivery by filing proof; a status update cannot mark a job delivered. */
   async confirmDelivery(jobId: string, otp: string, recipientName: string): Promise<ActionResult> {
-    if (!/^\d{6}$/.test(otp.trim())) {
+    const code = otp.trim();
+    const delivery = this.get(jobId);
+    const requiresOtp = delivery ? !delivery.deliveryCode.used : false;
+
+    if (delivery && requiresOtp && !delivery.deliveryCode.expiresAt) {
+      return {
+        ok: false,
+        message: 'There is no delivery code to verify. Contact support.',
+      };
+    }
+
+    if (requiresOtp && !/^\d{6}$/.test(code)) {
       return {
         ok: false,
         message: 'Enter the 6-digit code.',
@@ -283,31 +317,10 @@ export class DeliveryService {
           },
           {
             headers: API_HEADERS,
-            params: { otp: otp.trim() },
+            params: code ? { otp: code } : {},
           },
         ),
       );
-
-      // Some backends close the job when proof is submitted.
-      // If not, update the status to delivered.
-      const job = await this.unwrap<LogisticsJob>(
-        this.http.get<ApiResponse<LogisticsJob>>(`${API_BASE}/logistics/jobs/${jobId}`, {
-          headers: API_HEADERS,
-        }),
-      );
-
-      if (job.status !== 'delivered') {
-        await this.unwrap(
-          this.http.put<ApiResponse<LogisticsJob>>(
-            `${API_BASE}/logistics/jobs/${jobId}/status`,
-            null,
-            {
-              headers: API_HEADERS,
-              params: { status: 'delivered' },
-            },
-          ),
-        );
-      }
 
       await this.loadOne(jobId);
 
@@ -351,9 +364,10 @@ export class DeliveryService {
 
     const rows = await Promise.all(
       jobs.map(async (job) => {
-        const live = ACTIVE.has(job.status);
+        const jobStatus = job.status.toUpperCase();
+        const live = ACTIVE.has(jobStatus);
 
-        const wantEvents = full || live || job.status === 'delivered';
+        const wantEvents = full || live || jobStatus === 'DELIVERED';
 
         const [events, fix, pod] = await Promise.all([
           wantEvents
@@ -367,7 +381,7 @@ export class DeliveryService {
 
           live ? this.fix(job.id) : Promise.resolve(null),
 
-          job.status === 'delivered'
+          jobStatus === 'DELIVERED'
             ? this.unwrap<ProofOfDeliveryDto>(
                 this.http.get<ApiResponse<ProofOfDeliveryDto>>(
                   `${API_BASE}/logistics/proof-of-delivery/job/${job.id}`,
@@ -455,7 +469,7 @@ export class DeliveryService {
       }
 
       if (e.status === 429) {
-        return 'Too many wrong codes. The code is locked for a while.';
+        return 'Too many wrong codes. The delivery code is temporarily locked; try again after 15 minutes.';
       }
 
       return body?.error?.details || body?.message || `Request failed (${e.status}).`;

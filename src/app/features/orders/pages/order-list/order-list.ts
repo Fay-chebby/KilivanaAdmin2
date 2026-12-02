@@ -3,7 +3,6 @@ import { Router, RouterLink } from '@angular/router';
 
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { CurrencyKshPipe } from '../../../../shared/pipes/currency-kes-pipe';
-import { AssignDriverDialog } from '../../components/assign-driver-dialog/assign-driver-dialog';
 
 import {
   OrderStatusSelect,
@@ -18,7 +17,7 @@ const PAGE_SIZE = 10;
 @Component({
   selector: 'app-order-list',
   standalone: true,
-  imports: [RouterLink, StatCard, CurrencyKshPipe, OrderStatusSelect, AssignDriverDialog],
+  imports: [RouterLink, StatCard, CurrencyKshPipe, OrderStatusSelect],
   templateUrl: './order-list.html',
   styleUrl: './order-list.scss',
 })
@@ -39,8 +38,6 @@ export class OrderList implements OnInit {
 
   protected readonly page = signal(1);
   protected readonly currentPage = this.page;
-
-  protected readonly toAssign = signal<Order | null>(null);
 
   // =========================================================
   // SERVICE SIGNALS
@@ -337,25 +334,6 @@ export class OrderList implements OnInit {
       default:
         return 'payment-default';
     }
-  }
-
-  // =========================================================
-  // ASSIGN DRIVER
-  // =========================================================
-
-  protected assign(agentId: number): void {
-    const order = this.toAssign();
-
-    if (!order || !agentId) {
-      return;
-    }
-
-    console.log('Assign driver', {
-      orderId: order.id,
-      agentId,
-    });
-
-    this.toAssign.set(null);
   }
 
   // =========================================================

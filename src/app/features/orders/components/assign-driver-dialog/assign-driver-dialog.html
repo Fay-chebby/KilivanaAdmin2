@@ -10,12 +10,52 @@
     <div class="modal-header">
       <div>
         <h3 id="ad-title">Assign a driver</h3>
-        <p class="subtitle">Select a driver to handle this order's delivery.</p>
+        <p class="subtitle">
+          {{
+            jobs().length > 0
+              ? 'Choose a pending delivery job and a driver for it.'
+              : 'Choose a driver for this order.'
+          }}
+        </p>
       </div>
 
       <button type="button" class="close-btn" aria-label="Close dialog" (click)="cancel()">
         &times;
       </button>
+    </div>
+
+    <!-- Delivery job selection -->
+    <div class="job-section">
+      <div class="section-heading">
+        <div>
+          @if (jobs().length > 0) {
+            <h4>Pending delivery jobs</h4>
+            <p>Select the delivery job to assign.</p>
+          } @else {
+            <h4>No pending delivery jobs</h4>
+            <p>Assign a driver directly to this order.</p>
+          }
+        </div>
+      </div>
+
+      @if (jobs().length > 0) {
+        <div class="list" role="radiogroup" aria-label="Pending delivery jobs">
+          @for (job of jobs(); track job.id) {
+            <label class="opt" [class.on]="selectedJobId() === job.id">
+              <input
+                type="radio"
+                name="delivery-job"
+                [checked]="selectedJobId() === job.id"
+                (change)="selectJob(job.id)"
+              />
+              <span class="who">
+                <strong>Job #{{ job.id }} · {{ job.status.replaceAll('_', ' ') }}</strong>
+                <small>{{ jobRoute(job) }}</small>
+              </span>
+            </label>
+          }
+        </div>
+      }
     </div>
 
     <!-- Order information -->
@@ -52,7 +92,13 @@
       <div class="section-heading">
         <div>
           <h4>Available drivers</h4>
-          <p>Choose one driver for this order.</p>
+          <p>
+            {{
+              jobs().length > 0
+                ? 'Choose one driver for this delivery job.'
+                : 'Choose one driver for this order.'
+            }}
+          </p>
         </div>
 
         <span class="driver-count">
@@ -61,7 +107,14 @@
         </span>
       </div>
 
-      @if (options().length > 0) {
+      @if (loading()) {
+        <div class="empty" role="status">Loading available drivers…</div>
+      } @else if (loadError()) {
+        <div class="empty" role="alert">
+          <strong>Could not load drivers</strong>
+          <p>{{ loadError() }}</p>
+        </div>
+      } @else if (options().length > 0) {
         <div class="list" role="radiogroup" aria-label="Available drivers">
           @for (o of options(); track o.id) {
             <label class="opt" [class.on]="selected() === o.id">
@@ -100,8 +153,11 @@
     <div class="note">
       <span class="note-icon" aria-hidden="true">i</span>
       <p>
-        After assignment, ensure the driver can access the pickup and delivery details in the
-        Logistics section.
+        @if (jobs().length > 0) {
+          Assign the driver to the selected pending delivery job.
+        } @else {
+          No pending delivery job is available for this order. The order-level assignment will be used.
+        }
       </p>
     </div>
 
@@ -109,8 +165,15 @@
     <div class="actions">
       <button type="button" class="btn ghost" (click)="cancel()">Cancel</button>
 
-      <button type="button" class="btn" [disabled]="selected() === null" (click)="confirm()">
-        Assign driver
+      <button
+        type="button"
+        class="btn"
+        [disabled]="
+          loading() || selected() === null || (jobs().length > 0 && selectedJobId() === null)
+        "
+        (click)="confirm()"
+      >
+        {{ jobs().length > 0 ? 'Assign to delivery job' : 'Assign driver' }}
       </button>
     </div>
   </div>

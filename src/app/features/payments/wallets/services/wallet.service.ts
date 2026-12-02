@@ -37,8 +37,8 @@ export const WALLET_ENDPOINTS = {
   runReconciliation: `${API_BASE}/admin/finance/reconciliation/run`,
   settlements: `${API_BASE}/admin/finance/settlements`,
   settlement: (id: string) => `${API_BASE}/admin/finance/settlements/${encodeURIComponent(id)}`,
-  settlementByShipment: (shipmentId: string) =>
-    `${API_BASE}/admin/finance/settlements/shipment/${encodeURIComponent(shipmentId)}`,
+  settlementByLogisticsJob: (logisticsJobId: string) =>
+    `${API_BASE}/admin/finance/settlements/logistics-job/${encodeURIComponent(logisticsJobId)}`,
   processSettlement: (id: string) =>
     `${API_BASE}/admin/finance/settlements/${encodeURIComponent(id)}/process`,
   adminWithdrawals: `${API_BASE}/admin/finance/payouts`,
@@ -105,7 +105,7 @@ interface BackendJournalEntry extends Omit<JournalEntry, 'lines'> {
 interface BackendSettlement {
   id: number | string;
   settlementReference: string;
-  shipmentId?: number | null;
+  logisticsJobId?: number | null;
   orderId?: number | null;
   sellerId?: number | null;
   status: string;
@@ -220,7 +220,7 @@ export class AdminWalletService {
           .filter(
             (item) =>
               !query ||
-              `${item.settlementReference} ${item.shipmentId ?? ''} ${item.sellerId ?? ''}`
+              `${item.settlementReference} ${item.logisticsJobId ?? ''} ${item.sellerId ?? ''}`
                 .toLowerCase()
                 .includes(query),
           )
@@ -234,9 +234,9 @@ export class AdminWalletService {
     return this.get<BackendSettlement>(WALLET_ENDPOINTS.settlement(id)).then(mapSettlement);
   }
 
-  settlementByShipment(shipmentId: string) {
+  settlementByLogisticsJob(logisticsJobId: string) {
     return this.get<BackendSettlement>(
-      WALLET_ENDPOINTS.settlementByShipment(shipmentId),
+      WALLET_ENDPOINTS.settlementByLogisticsJob(logisticsJobId),
     ).then(mapSettlement);
   }
 
@@ -457,7 +457,8 @@ function mapSettlement(settlement: BackendSettlement): PendingSettlement {
     id: String(settlement.id),
     settlementReference: settlement.settlementReference,
     orderId: settlement.orderId == null ? null : String(settlement.orderId),
-    shipmentId: settlement.shipmentId == null ? null : String(settlement.shipmentId),
+    logisticsJobId:
+      settlement.logisticsJobId == null ? null : String(settlement.logisticsJobId),
     sellerId: settlement.sellerId == null ? undefined : String(settlement.sellerId),
     amount: settlement.sellerNetEarnings ?? undefined,
     status: settlement.status,
