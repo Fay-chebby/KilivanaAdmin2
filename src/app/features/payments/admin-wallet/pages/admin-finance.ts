@@ -16,6 +16,7 @@ import {
 } from '../../wallets/models/Wallet filter.model';
 import { SellerWallet } from '../../wallets/models/seller-wallet.model';
 import { WalletTransaction, statusLabel, statusTone, typeLabel } from '../../wallets/models/wallet-transaction.model';
+import { EXPECTED_ACCOUNTS, FinancialAccount } from '../../wallets/models/finance-account.model';
 import {
   PendingSettlement,
   WalletSettingsRequest,
@@ -79,6 +80,8 @@ export class AdminFinancePage implements OnDestroy {
   readonly error = signal<string | null>(null);
   readonly saveMessage = signal<string | null>(null);
   readonly overview = signal<AdminWalletOverview | null>(null);
+  readonly overviewAccounts = signal<FinancialAccount[]>([]);
+  readonly overviewPeriod = signal<ReconciliationSummary | null>(null);
   readonly wallets = signal<Page<SellerWallet>>(emptyPage());
   readonly settlements = signal<Page<PendingSettlement>>(emptyPage());
   readonly withdrawals = signal<Page<Withdrawal>>(emptyPage());
@@ -128,6 +131,8 @@ export class AdminFinancePage implements OnDestroy {
     switch (screen) {
       case 'overview':
         this.overview.set(null);
+        this.overviewAccounts.set([]);
+        this.overviewPeriod.set(null);
         break;
       case 'wallet-management':
       case 'transport':
@@ -223,9 +228,34 @@ export class AdminFinancePage implements OnDestroy {
   }
 
   private async loadOverview(requestId: number): Promise<void> {
-    const result = await this.api.overview(resolveRange(this.period));
+    const range = resolveRange(this.period);
+    const [result, accounts, period] = await Promise.all([
+      this.api.overview(range),
+      this.api.accounts(),
+      this.api.reconciliation(range),
+    ]);
     if (requestId !== this.requestId || this.screen() !== 'overview') return;
     this.overview.set(result ?? null);
+    this.overviewAccounts.set(accounts ?? []);
+    this.overviewPeriod.set(period ?? null);
+  }
+
+  accountPurpose(account: FinancialAccount): string {
+    if (account.description) return account.description;
+
+    const accountName = account.accountName.toLowerCase();
+    return (
+      EXPECTED_ACCOUNTS.find((expected) => accountName.includes(expected.name.toLowerCase()))
+        ?.purpose ?? account.accountType.replaceAll('_', ' ').toLowerCase()
+    );
+  }
+
+  accountBalanceWidth(balance: number): number {
+    const largestBalance = Math.max(
+      0,
+      ...this.overviewAccounts().map((account) => Math.abs(account.balance)),
+    );
+    return largestBalance === 0 ? 0 : (Math.abs(balance) / largestBalance) * 100;
   }
 
   filters(): Partial<WalletFilter> {

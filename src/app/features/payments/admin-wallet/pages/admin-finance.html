@@ -1,4 +1,4 @@
-<div class="finance-page">
+<div class="finance-page" [class.overview-page]="screen() === 'overview'">
   <header class="page-header">
     <div>
       <h1>{{ title }}</h1>
@@ -35,17 +35,109 @@
 
   @if (screen() === 'overview') {
     <section class="metric-grid" aria-label="Financial summary">
-      <article class="metric-card"><span>Gross order volume</span><strong>{{ money(overview()?.grossOrderVolume) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Total collections</span><strong>{{ money(overview()?.totalCollections) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Seller payables</span><strong>{{ money(overview()?.sellerPayables) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Settled funds</span><strong>{{ money(overview()?.settledFunds) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Platform revenue</span><strong>{{ money(overview()?.platformRevenue) }}</strong><small>Commission + delivery fees</small></article>
+      <article class="metric-card"><span>Seller payables</span><strong>{{ money(overview()?.sellerPayables) }}</strong><small>Current balance owed</small></article>
       <article class="metric-card"><span>Pending payouts</span><strong>{{ money(overview()?.pendingPayouts) }}</strong><small>Backend dashboard</small></article>
       <article class="metric-card"><span>Total payouts</span><strong>{{ money(overview()?.totalPayouts) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Open refunds</span><strong>{{ money(overview()?.openRefunds) }}</strong><small>Backend dashboard</small></article>
-      <article class="metric-card"><span>Total refunds</span><strong>{{ money(overview()?.totalRefunds) }}</strong><small>Backend dashboard</small></article>
     </section>
-    <p class="muted">Charts and allocation breakdowns are not provided by the finance API.</p>
+    <section class="overview-grid overview-details">
+      <article class="panel period-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Period activity</h2>
+            <p>
+              @if (overviewPeriod(); as periodSummary) {
+                {{ periodSummary.period.from }} – {{ periodSummary.period.to }}
+              } @else {
+                Selected date range
+              }
+            </p>
+          </div>
+          <a class="text-link" routerLink="/admin/wallet/reconciliation">View reconciliation</a>
+        </div>
+
+        @if (overviewPeriod(); as periodSummary) {
+          <div class="activity-grid">
+            <div class="activity-item">
+              <span>Total collections</span>
+              <strong>{{ money(periodSummary.totalCollections) }}</strong>
+            </div>
+            <div class="activity-item">
+              <span>Total payouts</span>
+              <strong>{{ money(periodSummary.totalPayouts) }}</strong>
+            </div>
+            <div class="activity-item">
+              <span>Pending payouts</span>
+              <strong>{{ money(periodSummary.pendingPayouts) }}</strong>
+            </div>
+            <div class="activity-item">
+              <span>Total refunds</span>
+              <strong>{{ money(periodSummary.totalRefunds) }}</strong>
+            </div>
+            <div class="activity-item">
+              <span>Platform revenue</span>
+              <strong>{{ money(periodSummary.platformRevenue) }}</strong>
+            </div>
+            <div class="activity-item">
+              <span>Discrepancies</span>
+              <strong [class.negative]="periodSummary.discrepancies > 0">
+                {{ periodSummary.discrepancies }}
+              </strong>
+            </div>
+          </div>
+        } @else if (loading() && !overview()) {
+          <p class="empty-small">Loading period activity…</p>
+        } @else {
+          <p class="empty-small">No reconciliation summary is available for this period.</p>
+        }
+
+        <div class="overview-links">
+          <a routerLink="/admin/wallet/withdrawals">Manage payouts</a>
+          <a routerLink="/admin/wallet/settlements">Review settlements</a>
+        </div>
+      </article>
+
+      <article class="panel ledger-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Ledger account balances</h2>
+            <p>Current balances from the finance ledger</p>
+          </div>
+        </div>
+
+        @if (overviewAccounts().length > 0) {
+          <div class="ledger-account-list">
+            @for (account of overviewAccounts(); track account.id) {
+              <div class="ledger-account">
+                <div class="ledger-account-heading">
+                  <div>
+                    <strong>{{ account.accountName }}</strong>
+                    <small>{{ accountPurpose(account) }}</small>
+                  </div>
+                  <strong class="account-balance">{{ money(account.balance) }}</strong>
+                </div>
+                <div class="balance-track" aria-hidden="true">
+                  <span
+                    [style.width.%]="accountBalanceWidth(account.balance)"
+                    [class.negative]="account.balance < 0"
+                  ></span>
+                </div>
+                <small class="account-updated">
+                  {{ account.status === 'ACTIVE' ? 'Active' : 'Inactive' }}
+                  @if (account.lastUpdated) {
+                    · Updated {{ date(account.lastUpdated) }}
+                  }
+                </small>
+              </div>
+            }
+          </div>
+        } @else if (loading() && !overview()) {
+          <p class="empty-small">Loading ledger accounts…</p>
+        } @else {
+          <p class="empty-small">No ledger accounts are available.</p>
+        }
+      </article>
+    </section>
   }
 
   @if (screen() === 'wallet-management' || screen() === 'transport') {
