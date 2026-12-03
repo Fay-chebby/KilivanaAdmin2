@@ -11,7 +11,7 @@
       [class.completed]="i <= currentIndex()"
       [class.current]="i === currentIndex()"
       [class.upcoming]="i > currentIndex()"
-      [class.has-driver]="step === 'IN_TRANSIT' && driverAssigned()"
+      [class.has-driver]="(step === 'PICKED_UP' || step === 'IN_TRANSIT') && driverAssigned()"
       [disabled]="!canSelectStatus(step)"
       (click)="changeStatus(step)"
     >
@@ -24,7 +24,7 @@
       </span>
 
       <span class="step-label">
-        {{ step.replace('_', ' ') }}
+        {{ stepLabel(step) }}
       </span>
     </button>
 

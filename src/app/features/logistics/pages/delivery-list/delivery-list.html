@@ -15,7 +15,7 @@
   />
   <div class="chip">
     <strong>Live Tracking Map</strong>
-    <span>{{ active() }} active shipments</span>
+    <span>{{ active() }} active deliveries</span>
   </div>
 </section>
 
@@ -24,7 +24,7 @@
     <table>
       <thead>
         <tr>
-          <th>Shipment</th>
+          <th>Delivery job</th>
           <th>Order</th>
           <th>Agent</th>
           <th>From</th>
@@ -41,7 +41,7 @@
                 class="mono id"
                 [routerLink]="['/logistics', d.id]"
                 (click)="$event.stopPropagation()"
-                >SHP-{{ d.id }}</a
+                >JOB-{{ d.id }}</a
               >
             </td>
             <td class="mono muted">{{ d.orderCode ?? d.orderId }}</td>
@@ -49,14 +49,14 @@
             <td>{{ d.pickupAddress }}</td>
             <td>{{ d.deliveryAddress }}</td>
             <td>
-              <span [class]="'pill ' + d.status">{{ statusLabel[d.status] }}</span>
+              <span [class]="'pill ' + d.status">{{ d.rawStatus.replaceAll('_', ' ') }}</span>
             </td>
             <td class="mono muted">{{ etaDate(d) ? (etaDate(d) | date: 'd MMM') : '–' }}</td>
           </tr>
         } @empty {
           <tr>
             <td colspan="7" class="empty">
-              {{ loading() ? 'Loading shipments…' : 'No shipments yet.' }}
+              {{ loading() ? 'Loading delivery jobs…' : 'No delivery jobs yet.' }}
             </td>
           </tr>
         }

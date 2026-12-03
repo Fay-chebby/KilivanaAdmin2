@@ -21,14 +21,19 @@
   <div class="totals">
     <dl>
       <div>
-        <dt>Platform fee ({{ rate }}%)</dt>
-        <dd class="mono">{{ fee() | currencyKsh }}</dd>
+        <dt>
+          Platform fee ({{ rate() ?? (platformFees.loading() ? 'loading…' : 'unavailable') }})
+        </dt>
+        <dd class="mono">{{ fee() === null ? '—' : (fee() | currencyKsh) }}</dd>
       </div>
       <div>
         <dt>Farmer payout</dt>
-        <dd class="mono">{{ payout() | currencyKsh }}</dd>
+        <dd class="mono">{{ payout() === null ? '—' : (payout() | currencyKsh) }}</dd>
       </div>
     </dl>
+    @if (platformFees.error()) {
+      <p class="muted" role="alert">{{ platformFees.error() }}</p>
+    }
     <div class="grand">
       <small>Total</small><strong class="mono">{{ total() | currencyKsh }}</strong>
     </div>

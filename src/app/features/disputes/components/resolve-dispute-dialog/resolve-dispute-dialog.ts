@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { CurrencyKshPipe } from '../../../../shared/pipes/currency-kes-pipe';
-import { PLATFORM_FEE_RATE } from '../../../orders/models/order.model';
+import { PlatformFeeService } from '../../../settings/services/platform-fee.service';
 import { Dispute, Outcome } from '../../models/dispute.model';
 import { DisputeService } from '../../services/dispute.service';
 
@@ -18,6 +18,7 @@ export interface ResolveResult {
 })
 export class ResolveDisputeDialog {
   protected readonly service = inject(DisputeService);
+  protected readonly platformFees = inject(PlatformFeeService);
   readonly dispute = input.required<Dispute>();
   readonly resolved = output<ResolveResult>();
   readonly cancelled = output<void>();
@@ -26,8 +27,6 @@ export class ResolveDisputeDialog {
   protected readonly partial = signal(0);
   protected readonly note = signal('');
   protected readonly touched = signal(false);
-
-  private readonly fee = (n: number) => Math.round(n * PLATFORM_FEE_RATE);
 
   protected readonly refund = computed(() => {
     const a = this.dispute().amountKes;
@@ -39,7 +38,12 @@ export class ResolveDisputeDialog {
   });
   protected readonly farmerGets = computed(() => {
     const keep = this.dispute().amountKes - this.refund();
-    return keep - this.fee(keep);
+    if (keep === 0) {
+      return 0;
+    }
+
+    const fee = this.platformFees.calculate(keep);
+    return fee === null ? null : keep - fee;
   });
   protected readonly partialOk = computed(
     () =>
@@ -47,6 +51,10 @@ export class ResolveDisputeDialog {
       (this.partial() > 0 && this.partial() < this.dispute().amountKes),
   );
   protected readonly noteOk = computed(() => this.note().trim().length >= 10);
+
+  constructor() {
+    void this.platformFees.load();
+  }
 
   protected readonly options = computed(() => [
     {

@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TrackingMap } from '../../components/tracking-map/tracking-map';
-import { DELIVERY_STATUS_LABEL, etaDate } from '../../models/delivery.model';
+import { etaDate } from '../../models/delivery.model';
 import { DeliveryService } from '../../services/delivery.service';
 
 @Component({
@@ -24,7 +24,6 @@ export class DeliveryList {
     this.service.watchLive(inject(DestroyRef));
   }
 
-  readonly statusLabel = DELIVERY_STATUS_LABEL;
   readonly etaDate = etaDate;
   selectedId = signal<string | null>(null);
 
@@ -32,7 +31,7 @@ export class DeliveryList {
     () => this.rows().filter((d) => d.status !== 'delivered' && d.status !== 'failed').length,
   );
 
-  // The map shows live shipments, plus whichever one is selected.
+  // The map shows live delivery jobs, plus whichever one is selected.
   readonly mapDeliveries = computed(() =>
     this.rows().filter(
       (d) => (d.status !== 'delivered' && d.status !== 'failed') || d.id === this.selectedId(),

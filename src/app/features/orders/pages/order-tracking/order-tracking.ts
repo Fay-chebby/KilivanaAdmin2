@@ -3,6 +3,7 @@ import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DeliveryTimeline } from '../../../logistics/components/delivery-timeline/delivery-timeline';
 import { TrackingMap } from '../../../logistics/components/tracking-map/tracking-map';
+import { Delivery } from '../../../logistics/models/delivery.model';
 import { DeliveryService } from '../../../logistics/services/delivery.service';
 
 @Component({
@@ -17,10 +18,12 @@ export class OrderTracking {
 
   /** :id is the ORDER id. */
   readonly orderId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
-  readonly delivery = computed(() => this.service.getByOrderId(this.orderId));
+  readonly deliveries = computed(() => this.service.getAllByOrderId(this.orderId));
+  readonly loading = this.service.loading;
+  readonly error = this.service.error;
 
-  readonly statusText = computed(() => {
-    switch (this.delivery()?.status) {
+  readonly statusText = (delivery: Delivery) => {
+    switch (delivery.status) {
       case 'pending':
         return 'We are finding a driver for your order';
       case 'assigned':
@@ -36,21 +39,20 @@ export class OrderTracking {
       default:
         return '';
     }
-  });
+  };
 
   constructor() {
     void this.service.loadForOrder(this.orderId);
     this.service.watchLive(inject(DestroyRef));
   }
 
-  readonly codeNote = computed(() => {
-    const c = this.delivery()?.deliveryCode;
-    if (!c) return '';
+  readonly codeNote = (delivery: Delivery) => {
+    const c = delivery.deliveryCode;
     if (c.used) return 'This code was used to confirm delivery.';
     if (c.locked)
       return 'This code is locked after too many wrong attempts. Contact support to get a new one.';
     if (c.expiresAt && Date.parse(c.expiresAt) < Date.now())
       return 'This code has expired. Contact support to get a new one.';
     return 'We sent a 6-digit delivery code to your phone.';
-  });
+  };
 }

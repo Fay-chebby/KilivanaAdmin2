@@ -1,5 +1,3 @@
-export const PLATFORM_FEE_RATE = 0.05;
-
 export type TxnType = 'payment' | 'payout' | 'refund';
 export type TxnStatus = 'settled' | 'pending' | 'failed';
 
@@ -18,10 +16,6 @@ export interface PaymentResponse {
 }
 
 export type PaymentTab = 'all' | 'payout' | 'refund';
-
-/** What the farmer receives for a payment: the amount minus the platform fee (the rate comes from the order model). */
-export const payoutOf = (paymentAmount: number) =>
-  paymentAmount - Math.round(paymentAmount * PLATFORM_FEE_RATE);
 
 export interface Transaction {
   id: string; // TXN-9901

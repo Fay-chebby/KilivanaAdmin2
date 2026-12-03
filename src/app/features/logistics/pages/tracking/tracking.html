@@ -1,9 +1,9 @@
 @if (delivery(); as d) {
   <header class="head">
     <div>
-      <h1>Live tracking: {{ d.id }}</h1>
+      <h1>Live tracking: job #{{ d.id }}</h1>
       <p>
-        {{ statusLabel[d.status] }}
+        {{ d.rawStatus.replaceAll('_', ' ') }}
         @if (d.status === 'in_transit') {
           · {{ d.etaMin }} min until arrival
         }

@@ -22,6 +22,7 @@ import { LOGISTICS_ROUTES } from './features/logistics/Logistics.routes';
 import { DISPUTE_ROUTES } from './features/disputes/disputes.routes';
 import { KYC_ROUTES } from './features/kyc/kyc.routes';
 import { PAYMENT_ROUTES } from './features/payments/Payments.routes';
+import { ADMIN_WALLET_ROUTES } from './features/payments/admin-wallet/admin-wallet.routes';
 import { NOTIFICATION_ROUTES } from './features/settings/notifications.routes';
 import { REPORT_ROUTES } from './features/reports/reports.routes';
 import { pickupStationRoutes } from './features/pickup-stations/pickup-stations.routes';
@@ -104,6 +105,17 @@ export const routes: Routes = [
         path: 'payments',
         children: PAYMENT_ROUTES,
       },
+
+      {
+        path: 'admin',
+        children: [
+          {
+            path: 'wallet',
+            children: ADMIN_WALLET_ROUTES,
+          },
+        ],
+      },
+
 
       {
         path: 'kyc',

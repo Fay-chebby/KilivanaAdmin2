@@ -6,7 +6,6 @@ import { DeliveryTimeline } from '../../components/delivery-timeline/delivery-ti
 import { TrackingMap } from '../../components/tracking-map/tracking-map';
 import {
   ActionResult,
-  DELIVERY_STATUS_LABEL,
   Delivery,
   codeState,
 } from '../../models/delivery.model';
@@ -27,7 +26,6 @@ export class DeliveryDetails {
   readonly delivery = computed(() => this.service.get(this.id));
   readonly loading = this.service.loading;
   readonly error = this.service.error;
-  readonly statusLabel = DELIVERY_STATUS_LABEL;
   readonly codeState = codeState;
 
   demo = signal(false);
@@ -85,6 +83,6 @@ export class DeliveryDetails {
     return d.status !== 'delivered' && d.status !== 'failed';
   }
   canPickup(d: Delivery) {
-    return d.status === 'assigned' && d.rawStatus !== 'assigned';
+    return d.rawStatus === 'ARRIVED_AT_PICKUP';
   }
 }

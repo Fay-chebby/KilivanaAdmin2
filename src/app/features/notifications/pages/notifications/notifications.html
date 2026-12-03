@@ -46,6 +46,69 @@
     </div>
   }
 
+  @if (withdrawalError()) {
+    <div class="alert error" role="alert">
+      <span>!</span>
+      {{ withdrawalError() }}
+      <button type="button" (click)="loadWithdrawalApprovalNotices()">Retry</button>
+    </div>
+  }
+
+  @if (withdrawalApprovalNotices().length > 0) {
+    <section class="withdrawal-approval-panel" aria-labelledby="withdrawal-approval-title">
+      <header class="withdrawal-approval-header">
+        <div>
+          <span class="withdrawal-notice-type">WITHDRAWAL_APPROVAL_REQUIRED</span>
+          <h2 id="withdrawal-approval-title">New Withdrawal Request Requires Approval</h2>
+          <p>Pending withdrawal requests need admin review.</p>
+        </div>
+        <button
+          class="btn-secondary"
+          type="button"
+          [disabled]="withdrawalLoading()"
+          (click)="loadWithdrawalApprovalNotices()"
+        >
+          {{ withdrawalLoading() ? 'Refreshing…' : 'Refresh requests' }}
+        </button>
+      </header>
+
+      @if (withdrawalDetailsError()) {
+        <p class="withdrawal-details-error" role="status">{{ withdrawalDetailsError() }}</p>
+      }
+
+      <div class="withdrawal-approval-list">
+        @for (notice of withdrawalApprovalNotices(); track notice.id) {
+          <article class="withdrawal-approval-item" aria-label="Withdrawal approval request">
+            <p>
+              Seller #{{ notice.sellerId }} (<strong>{{ notice.sellerName }}</strong>,
+              {{ notice.sellerRole }}) has requested a withdrawal of
+              <strong>{{ formatKes(notice.amount) }}</strong>.
+            </p>
+            <ul>
+              <li><strong>Withdrawal reference:</strong> {{ notice.reference }}</li>
+              <li><strong>Destination:</strong> {{ notice.destination }} (M-Pesa)</li>
+              <li>
+                <strong>Requested at:</strong>
+                {{
+                  notice.requestedAt
+                    ? (notice.requestedAt | date: 'dd MMM yyyy, h:mm a')
+                    : 'Date unavailable'
+                }}
+              </li>
+              <li>
+                <strong>Seller available balance:</strong>
+                {{ formatKes(notice.availableBalance) }}
+              </li>
+            </ul>
+            <a class="withdrawal-review-link" [routerLink]="['/admin/wallet/withdrawals']">
+              Review and approve/reject in Admin Panel → Finance → Payouts
+            </a>
+          </article>
+        }
+      </div>
+    </section>
+  }
+
   <!-- STATISTICS -->
   <section class="stats-grid">
     <article class="stat-card">

@@ -227,11 +227,3 @@
   </div>
 }
 
-<!-- Assign Driver Dialog -->
-@if (toAssign(); as o) {
-  <app-assign-driver-dialog
-    [order]="o"
-    (assigned)="assign($event)"
-    (cancelled)="toAssign.set(null)"
-  />
-}

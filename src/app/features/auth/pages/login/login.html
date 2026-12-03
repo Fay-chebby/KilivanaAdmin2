@@ -1,62 +1,205 @@
-<div class="card">
-  <div class="brand">
-    <span class="brand__logo"><app-icon name="leaf" [size]="20" /></span>
-    <div>
-      <h1>Kilivana</h1>
-      <p>Sign in to the platform</p>
-    </div>
-  </div>
+<div class="auth-page">
+  <!-- SOFT BACKGROUND DECORATIONS -->
+  <div class="background-shape background-shape--one"></div>
+  <div class="background-shape background-shape--two"></div>
+  <div class="background-shape background-shape--three"></div>
 
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    @if (errorMessage()) {
-      <div class="alert">{{ errorMessage() }}</div>
-    }
+  <!-- MAIN AUTHENTICATION CONTAINER -->
+  <main class="auth-card">
+    <!-- LEFT: AGRICULTURAL BRANDING -->
+    <section class="visual-section">
+      <div class="visual-content">
+        <!-- BRAND -->
+        <div class="brand">
+          <span class="brand__logo">
+            <app-icon name="leaf" [size]="22" />
+          </span>
+          <span class="brand__name">Kilivana</span>
+        </div>
 
-    <label class="field">
-      <span>Email</span>
-      <input
-        type="email"
-        formControlName="email"
-        placeholder="admin@kilivana.com"
-        autocomplete="username"
-      />
-      @if (form.controls.email.invalid && form.controls.email.touched) {
-        <small>Enter a valid email address.</small>
-      }
-    </label>
+        <!-- MAIN MESSAGE -->
+        <div class="hero-text">
+          <span class="hero-tag">
+            <span class="tag-dot"></span>
+            THE FUTURE OF AGRICULTURE
+          </span>
 
-    <label class="field">
-      <span>Password</span>
-      <div class="password">
-        <input
-          [type]="showPassword() ? 'text' : 'password'"
-          formControlName="password"
-          placeholder="••••••••"
-          autocomplete="current-password"
-        />
-        <button
-          type="button"
-          class="password__toggle"
-          (click)="showPassword.set(!showPassword())"
-          [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-        >
-          <app-icon [name]="showPassword() ? 'shield-check' : 'lock'" [size]="15" />
-        </button>
+          <h1>
+            Growing a
+            <br />
+            better <span>tomorrow.</span>
+          </h1>
+
+          <p>
+            Connecting farmers, suppliers and buyers. Making agriculture smarter, simpler and more
+            rewarding.
+          </p>
+        </div>
+
+        <!-- AGRICULTURAL ILLUSTRATION -->
+        <div class="farm-illustration">
+          <div class="illustration-glow"></div>
+
+          <!-- <img
+            src="assets/images/kilivana-farm-illustration.png"
+            alt="Illustration of a thriving green agricultural farm"
+          /> -->
+
+          <!-- FLOATING INFORMATION CARDS -->
+          <div class="floating-card floating-card--top">
+            <span class="floating-icon">
+              <app-icon name="sprout" [size]="18" />
+            </span>
+            <div>
+              <strong>Grow Together</strong>
+              <small>Stronger farming communities</small>
+            </div>
+          </div>
+
+          <div class="floating-card floating-card--bottom">
+            <span class="floating-icon floating-icon--light">
+              <app-icon name="shopping-basket" [size]="18" />
+            </span>
+            <div>
+              <strong>Farm to Market</strong>
+              <small>Connecting every opportunity</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM MESSAGE -->
+        <div class="visual-footer">
+          <div class="footer-line"></div>
+          <span>Empowering agriculture through technology</span>
+        </div>
       </div>
-      @if (form.controls.password.invalid && form.controls.password.touched) {
-        <small>Password must be at least 6 characters.</small>
-      }
-    </label>
 
-    <div class="row">
-      <label class="remember"><input type="checkbox" /> Remember me</label>
-      <a routerLink="/forgot-password">Forgot password?</a>
-    </div>
+      <!-- DECORATIVE ELEMENTS -->
+      <div class="decor-circle decor-circle--one"></div>
+      <div class="decor-circle decor-circle--two"></div>
+      <div class="decor-leaf decor-leaf--one">✦</div>
+      <div class="decor-leaf decor-leaf--two">✧</div>
+    </section>
 
-    <button type="submit" class="btn btn--primary submit" [disabled]="loading()">
-      {{ loading() ? 'Signing in…' : 'Sign in' }}
-    </button>
-  </form>
+    <!-- RIGHT: LOGIN FORM -->
+    <section class="form-section">
+      <div class="form-container">
+        <!-- TOP HEADING -->
+        <div class="form-top">
+          <span class="form-top__label">WELCOME BACK</span>
 
-  <!-- <p class="hint">Demo admin: admin&#64;kilivana.com / Admin&#64;123</p> -->
+          <span class="secure-badge">
+            <app-icon name="shield-check" [size]="14" />
+            Secure login
+          </span>
+        </div>
+
+        <!-- LOGIN INTRODUCTION -->
+        <div class="form-heading">
+          <h2>Sign in</h2>
+          <p>Welcome back! Enter your details to continue.</p>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          @if (errorMessage()) {
+            <div class="alert">
+              <app-icon name="alert-circle" [size]="16" />
+              {{ errorMessage() }}
+            </div>
+          }
+
+          <!-- EMAIL -->
+          <label class="field">
+            <span>Email address</span>
+
+            <div class="input-wrapper">
+              <span class="input-icon">
+                <app-icon name="mail" [size]="17" />
+              </span>
+
+              <input
+                type="email"
+                formControlName="email"
+                placeholder="admin@kilivana.com"
+                autocomplete="username"
+              />
+            </div>
+
+            @if (form.controls.email.invalid && form.controls.email.touched) {
+              <small>Enter a valid email address.</small>
+            }
+          </label>
+
+          <!-- PASSWORD -->
+          <label class="field">
+            <span>Password</span>
+
+            <div class="input-wrapper">
+              <span class="input-icon">
+                <app-icon name="lock" [size]="17" />
+              </span>
+
+              <input
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+              />
+
+              <button
+                type="button"
+                class="password-toggle"
+                (click)="showPassword.set(!showPassword())"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              >
+                <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="17" />
+              </button>
+            </div>
+
+            @if (form.controls.password.invalid && form.controls.password.touched) {
+              <small>Password must be at least 6 characters.</small>
+            }
+          </label>
+
+          <!-- REMEMBER AND FORGOT PASSWORD -->
+          <div class="form-options">
+            <label class="remember">
+              <input type="checkbox" />
+              <span class="custom-checkbox"></span>
+              Remember me
+            </label>
+
+            <a routerLink="/forgot-password"> Forgot password? </a>
+          </div>
+
+          <!-- SUBMIT -->
+          <button type="submit" class="submit-btn" [disabled]="loading()">
+            <span>
+              {{ loading() ? 'Signing in...' : 'Sign in to Kilivana' }}
+            </span>
+
+            @if (!loading()) {
+              <app-icon name="arrow-right" [size]="18" />
+            }
+          </button>
+        </form>
+
+        <!-- BOTTOM MESSAGE -->
+        <div class="form-divider">
+          <span></span>
+          <small>YOUR AGRICULTURAL MARKETPLACE</small>
+          <span></span>
+        </div>
+
+        <div class="security-message">
+          <app-icon name="shield-check" [size]="15" />
+          Your account and information are protected.
+        </div>
+      </div>
+
+      <!-- COPYRIGHT -->
+      <div class="form-footer">© 2026 Kilivana. All rights reserved.</div>
+    </section>
+  </main>
 </div>

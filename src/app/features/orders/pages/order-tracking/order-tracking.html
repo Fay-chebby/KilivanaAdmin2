@@ -1,8 +1,11 @@
-@if (delivery(); as d) {
+@if (loading()) {
+  <section class="card empty"><p>Loading delivery jobs…</p></section>
+} @else if (deliveries().length > 0) {
+  @for (d of deliveries(); track d.id) {
   <header class="head">
     <div>
-      <h1>Track order {{ d.orderCode ?? d.orderId }}</h1>
-      <p>{{ statusText() }}</p>
+      <h1>Track order {{ d.orderCode ?? d.orderId }} · Job #{{ d.jobId }}</h1>
+      <p>{{ statusText(d) }}</p>
     </div>
     <a [routerLink]="['/orders', d.orderId]">Back to order</a>
   </header>
@@ -33,7 +36,7 @@
 
       <div class="card code">
         <h2>Your delivery code</h2>
-        <p class="muted">{{ codeNote() }}</p>
+        <p class="muted">{{ codeNote(d) }}</p>
         @if (d.deliveryCode.used === false && !d.deliveryCode.locked) {
           <p class="muted">
             Give the code to the driver only when you have received your order. Do not share it
@@ -52,11 +55,14 @@
       }
     </div>
   </section>
+  }
 } @else {
   <section class="card empty">
     <h1>No delivery yet</h1>
-    <p>
-      Order {{ orderId }} has no driver assigned. Tracking appears here once a driver is assigned.
-    </p>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    } @else {
+      <p>Order {{ orderId }} has no delivery jobs yet.</p>
+    }
   </section>
 }

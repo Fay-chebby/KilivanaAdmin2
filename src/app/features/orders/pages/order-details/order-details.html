@@ -2,7 +2,7 @@
   <div class="empty">
     <p>Loading order...</p>
   </div>
-} @else if (error()) {
+} @else if (error() && !order()) {
   <div class="alert red" role="alert">
     <strong>Unable to load order:</strong>
     {{ error() }}
@@ -116,11 +116,20 @@
     </div>
   }
 
+  @if (error()) {
+    <div class="alert red" role="alert">
+      <strong>Action failed:</strong>
+      {{ error() }}
+      <button type="button" class="btn ghost" (click)="error.set(null)">Dismiss</button>
+    </div>
+  }
+
   <!-- ORDER PIPELINE -->
   <app-order-pipeline
     [status]="o.status"
-    [busy]="updatingStatus() || assigningDriver()"
+    [busy]="updatingStatus() || assigningDriver() || loadingJobs()"
     [driverAssigned]="driverAssigned()"
+    [deliveryStatus]="assignedJob()?.status || o.deliveryStatus || o.delivery?.deliveryStatus || null"
     (statusChange)="updateOrderStatus($event)"
     (assignDriverRequested)="openAssignDriver()"
   />
@@ -129,6 +138,7 @@
   @if (showAssignDriver()) {
     <app-assign-driver-dialog
       [order]="o"
+      [jobs]="pendingJobs()"
       (assigned)="handleDriverAssignment($event)"
       (cancelled)="closeAssignDriver()"
     />
@@ -460,13 +470,17 @@
                 o.delivery?.driver?.name ||
                 o.driver?.fullName ||
                 o.driver?.name ||
-                'Driver #' + (o.driverId ?? o.delivery?.driverId ?? '')
+                'Driver #' +
+                  (assignedJob()?.driverId ?? assignedDriverId() ?? o.driverId ?? o.delivery?.driverId ?? '')
             }}
           </strong>
 
           <p class="sub">
             {{
-              o.driverPhone || o.delivery?.driver?.phone || o.driver?.phone || 'Phone not provided'
+              o.driverPhone ||
+                o.delivery?.driver?.phone ||
+                o.driver?.phone ||
+                'Phone not provided'
             }}
           </p>
 
@@ -474,7 +488,9 @@
             <dt>Driver ID</dt>
             <dd class="mono">
               {{
-                o.driverId ??
+                assignedJob()?.driverId ??
+                  assignedDriverId() ??
+                  o.driverId ??
                   o.delivery?.driverId ??
                   o.delivery?.driver?.id ??
                   o.driver?.id ??
@@ -492,8 +508,10 @@
               <dd class="mono">{{ plate }}</dd>
             }
           </dl>
-        } @else if (o.driverId || o.delivery?.driverId) {
-          <strong class="name"> Driver #{{ o.driverId ?? o.delivery?.driverId }} </strong>
+        } @else if (assignedJob()?.driverId || assignedDriverId() || o.driverId || o.delivery?.driverId) {
+          <strong class="name">
+            Driver #{{ assignedJob()?.driverId ?? assignedDriverId() ?? o.driverId ?? o.delivery?.driverId }}
+          </strong>
 
           <p class="sub">Driver profile details are not included in the order response.</p>
         } @else {
@@ -508,7 +526,10 @@
 
           <dt>Delivery Status</dt>
           <dd>
-            {{ (o.deliveryStatus || o.delivery?.deliveryStatus || 'PENDING').replaceAll('_', ' ') }}
+            {{
+              (assignedJob()?.status || o.deliveryStatus || o.delivery?.deliveryStatus || 'PENDING')
+                .replaceAll('_', ' ')
+            }}
           </dd>
 
           <dt>Distance</dt>
@@ -548,6 +569,7 @@
             <dt>Logistics Job ID</dt>
             <dd class="mono">{{ o.logisticsJobId }}</dd>
           }
+
         </dl>
       </div>
 

@@ -37,16 +37,28 @@
       }
       @case ('resolve_farmer') {
         <p>
-          The order is completed and {{ payout() | currencyKsh }} is paid to
+          The order is completed and
+          {{ payout() === null ? '—' : (payout() | currencyKsh) }} is paid to
           the farmer after the platform fee.
         </p>
       }
       @case ('release') {
         <p>
-          The goods were delivered. {{ payout() | currencyKsh }} will be paid to
+          The goods were delivered.
+          {{ payout() === null ? '—' : (payout() | currencyKsh) }} will be paid to
           the farmer after the platform fee and the order will be completed.
         </p>
       }
+    }
+    @if (payoutUnavailable()) {
+      <p role="status">
+        {{
+          platformFees.error() ??
+            (platformFees.loading()
+              ? 'Loading the saved platform fee…'
+              : 'The saved platform fee is unavailable.')
+        }}
+      </p>
     }
 
     @if (cfg().fields === 'payment') {
@@ -100,7 +112,13 @@
 
     <div class="actions">
       <button type="button" class="btn ghost" (click)="cancelled.emit()">Back</button>
-      <button type="button" class="btn" [class.danger]="cfg().danger" (click)="submit()">
+      <button
+        type="button"
+        class="btn"
+        [class.danger]="cfg().danger"
+        [disabled]="payoutUnavailable()"
+        (click)="submit()"
+      >
         {{ cfg().label }}
       </button>
     </div>

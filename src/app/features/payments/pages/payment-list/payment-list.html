@@ -83,7 +83,7 @@
     <strong [class.down]="stats().grossDelta < 0"
       >{{ stats().grossDelta >= 0 ? '+' : '' }}{{ stats().grossDelta }}%</strong
     >
-    order volume vs last month. Revenue is the {{ feePct }}% platform fee on each payment.
+    order volume vs last month. Revenue uses the saved {{ feeLabel() ?? 'platform fee' }} setting.
   </p>
 </section>
 

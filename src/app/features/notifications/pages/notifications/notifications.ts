@@ -1,9 +1,13 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 
 import { DatePipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { NotificationService } from '../../services/notification.service';
+import { AdminWalletService } from '../../../payments/wallets/services/wallet.service';
+import { SellerWallet, sellerTypeLabel } from '../../../payments/wallets/models/seller-wallet.model';
+import { Withdrawal } from '../../../payments/wallets/models/wallet-models';
 
 import { Notification, CreateNotificationRequest } from '../../models/notification.model';
 
@@ -11,15 +15,30 @@ type NotificationFilter = 'all' | 'unread' | 'read';
 
 type RecipientType = 'all' | 'specific';
 
+interface WithdrawalApprovalNotice {
+  id: string;
+  sellerId: string;
+  sellerName: string;
+  sellerRole: string;
+  amount: number;
+  reference: string;
+  destination: string;
+  requestedAt: string;
+  availableBalance: number | null;
+}
+
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [DatePipe, NgClass, FormsModule],
+  imports: [DatePipe, NgClass, FormsModule, RouterLink],
   templateUrl: './notifications.html',
   styleUrl: './notifications.scss',
 })
-export class Notifications implements OnInit {
+export class Notifications implements OnInit, OnDestroy {
   private readonly service = inject(NotificationService);
+  private readonly walletService = inject(AdminWalletService);
+  private readonly zone = inject(NgZone);
+  private withdrawalPollTimer: ReturnType<typeof setInterval> | null = null;
 
   // ==========================================
   // NOTIFICATION STATE
@@ -30,6 +49,11 @@ export class Notifications implements OnInit {
   loading = signal(false);
   error = signal<string | null>(null);
   success = signal<string | null>(null);
+
+  withdrawalApprovalNotices = signal<WithdrawalApprovalNotice[]>([]);
+  withdrawalLoading = signal(false);
+  withdrawalError = signal<string | null>(null);
+  withdrawalDetailsError = signal<string | null>(null);
 
   activeFilter = signal<NotificationFilter>('all');
   searchTerm = signal('');
@@ -106,6 +130,113 @@ export class Notifications implements OnInit {
 
   ngOnInit(): void {
     this.loadNotifications();
+    void this.loadWithdrawalApprovalNotices();
+
+    this.zone.runOutsideAngular(() => {
+      this.withdrawalPollTimer = setInterval(
+        () => this.zone.run(() => void this.loadWithdrawalApprovalNotices()),
+        30_000,
+      );
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.withdrawalPollTimer !== null) {
+      clearInterval(this.withdrawalPollTimer);
+    }
+  }
+
+  async loadWithdrawalApprovalNotices(): Promise<void> {
+    if (this.withdrawalLoading()) {
+      return;
+    }
+
+    this.withdrawalLoading.set(true);
+    this.withdrawalError.set(null);
+    this.withdrawalDetailsError.set(null);
+
+    try {
+      const page = await this.walletService.adminWithdrawals({
+        status: 'PENDING',
+        page: 0,
+        size: 20,
+        sort: 'createdAt',
+        dir: 'desc',
+      });
+      const pending = page.content.filter(
+        (withdrawal) => withdrawal.status.toUpperCase() === 'PENDING',
+      );
+      const sellerIds = [
+        ...new Set(
+          pending
+            .map((withdrawal) => String(withdrawal.metadata?.['sellerId'] ?? '').trim())
+            .filter(Boolean),
+        ),
+      ];
+      const sellers = new Map<string, SellerWallet>();
+      let sellerDetailsFailed = false;
+
+      await Promise.all(
+        sellerIds.map(async (sellerId) => {
+          try {
+            sellers.set(sellerId, await this.walletService.sellerWallet(sellerId));
+          } catch (error) {
+            console.error(`Failed to load seller details for withdrawal notification #${sellerId}:`, error);
+            sellerDetailsFailed = true;
+          }
+        }),
+      );
+
+      this.withdrawalDetailsError.set(
+        sellerDetailsFailed
+          ? 'Some seller names, roles, or available balances could not be loaded.'
+          : null,
+      );
+      this.withdrawalApprovalNotices.set(
+        pending.map((withdrawal) =>
+          this.toWithdrawalApprovalNotice(
+            withdrawal,
+            sellers.get(String(withdrawal.metadata?.['sellerId'] ?? '').trim()),
+          ),
+        ),
+      );
+    } catch (error) {
+      console.error('Failed to load pending withdrawals for notifications:', error);
+      this.withdrawalError.set(
+        error instanceof Error ? error.message : 'Could not load pending withdrawal requests.',
+      );
+    } finally {
+      this.withdrawalLoading.set(false);
+    }
+  }
+
+  formatKes(amount: number | null): string {
+    return amount === null
+      ? 'Not available'
+      : new Intl.NumberFormat('en-KE', {
+          style: 'currency',
+          currency: 'KES',
+          maximumFractionDigits: 2,
+        }).format(amount);
+  }
+
+  private toWithdrawalApprovalNotice(
+    withdrawal: Withdrawal,
+    seller?: SellerWallet,
+  ): WithdrawalApprovalNotice {
+    const sellerId = String(withdrawal.metadata?.['sellerId'] ?? '').trim();
+
+    return {
+      id: withdrawal.id,
+      sellerId,
+      sellerName: seller?.sellerName || (sellerId ? `Seller #${sellerId}` : 'Unknown seller'),
+      sellerRole: seller ? sellerTypeLabel(seller.sellerType) : 'Role unavailable',
+      amount: withdrawal.amount,
+      reference: withdrawal.reference || 'Not available',
+      destination: withdrawal.phone || 'Not available',
+      requestedAt: withdrawal.requestedAt,
+      availableBalance: seller?.availableBalance ?? null,
+    };
   }
 
   // ==========================================

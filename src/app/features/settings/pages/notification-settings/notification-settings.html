@@ -1,26 +1,49 @@
 <div class="page">
   <div class="head">
     <h1>Notifications &amp; Settings</h1>
-    <button class="btn-primary" (click)="save()">Save Changes</button>
+    <button
+      class="btn-primary"
+      [disabled]="saving() || settingsLoading() || !settingsLoaded()"
+      (click)="save()"
+    >
+      Save Changes
+    </button>
   </div>
+
+  @if (settingsError()) {
+    <div class="alert" role="alert">{{ settingsError() }}</div>
+  }
+  @if (success()) {
+    <div class="alert" role="status">{{ success() }}</div>
+  }
 
   <div class="grid">
     <section class="card">
       <h2>Platform Fees</h2>
       <label class="row"
-        >Transaction fee
+        >Platform fee
         <span class="input"
-          ><input [value]="transactionFee()" (input)="setFee('tx', $event)" />%</span
+          ><input
+            type="number"
+            min="0"
+            step="0.01"
+            [value]="platformFeeValue()"
+            [disabled]="settingsLoading() || saving() || !settingsLoaded()"
+            (input)="setPlatformFeeValue($event)"
+          />
+          <select
+            aria-label="Platform fee type"
+            [value]="platformFeeType()"
+            [disabled]="settingsLoading() || saving() || !settingsLoaded()"
+            (change)="setPlatformFeeType($event)"
+          >
+            <option value="PERCENTAGE">%</option>
+            <option value="FIXED">KES</option>
+          </select></span
         >
       </label>
-      <label class="row"
-        >Inspection fee
-        <span class="input"
-          >KES <input [value]="inspectionFee()" (input)="setFee('insp', $event)"
-        /></span>
-      </label>
       <div class="row">
-        Payout delay <span class="mono">{{ payoutDelay }}</span>
+        Payout delay <span class="mono">{{ payoutDelay() }} business days</span>
       </div>
     </section>
 

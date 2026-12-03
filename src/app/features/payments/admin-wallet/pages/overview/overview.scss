@@ -1,0 +1,9 @@
+.page { padding: 24px; }
+h1 { font-size: 28px; font-weight: 700; color: #0F172A; }
+.sub { color: #64748B; font-size: 14px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.card { background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; }
+.label { font-size: 13px; color: #64748B; }
+.val { font-size: 28px; font-weight: 700; color: #0F172A; margin-top: 8px; }
+.muted { color: #94A3B8; font-size: 12px; margin-top: 12px; }
+.err { color: #DC2626; }

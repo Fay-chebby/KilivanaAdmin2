@@ -18,12 +18,13 @@ import {
 export class NotificationSettings implements OnInit {
   private readonly service = inject(SettingsService);
 
-  transactionFee = signal('3');
-  inspectionFee = signal('50');
-  payoutDelay = signal('3 business days');
+  platformFeeValue = signal('');
+  platformFeeType = signal<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
+  payoutDelay = signal(0);
 
   saving = signal(false);
   settingsLoading = signal(true);
+  settingsLoaded = signal(false);
   settingsError = signal<string | null>(null);
   success = signal<string | null>(null);
 
@@ -74,11 +75,9 @@ export class NotificationSettings implements OnInit {
 
     this.service.getSettings().subscribe({
       next: (settings) => {
-        this.transactionFee.set(String(settings.transactionFee));
-        this.inspectionFee.set(String(settings.inspectionFee));
-        this.payoutDelay.set(
-          `${settings.payoutDelayDays} business days`,
-        );
+        this.platformFeeValue.set(String(settings.platformFeeValue));
+        this.platformFeeType.set(settings.platformFeeType);
+        this.payoutDelay.set(settings.payoutDelayDays);
 
         const preferences = settings.notificationPreferences ?? {};
 
@@ -89,13 +88,18 @@ export class NotificationSettings implements OnInit {
           })),
         );
 
+        this.settingsLoaded.set(true);
         this.settingsLoading.set(false);
       },
       error: (err) => {
         console.error('Failed to load platform settings:', err);
         this.settingsError.set(
-          err?.error?.message ?? 'Failed to load platform settings.',
+          err?.error?.error?.details ??
+            err?.error?.message ??
+            err?.message ??
+            'Failed to load platform settings.',
         );
+        this.settingsLoaded.set(false);
         this.settingsLoading.set(false);
       },
     });
@@ -134,45 +138,35 @@ export class NotificationSettings implements OnInit {
     );
   }
 
-  // Update fee inputs
-  setFee(which: 'tx' | 'insp', e: Event): void {
-    const value = (e.target as HTMLInputElement).value;
+  setPlatformFeeValue(e: Event): void {
+    this.platformFeeValue.set((e.target as HTMLInputElement).value);
+    this.success.set(null);
+  }
 
-    if (which === 'tx') {
-      this.transactionFee.set(value);
-    } else {
-      this.inspectionFee.set(value);
+  setPlatformFeeType(e: Event): void {
+    const type = (e.target as HTMLSelectElement).value;
+    if (type === 'PERCENTAGE' || type === 'FIXED') {
+      this.platformFeeType.set(type);
     }
-
     this.success.set(null);
   }
 
   // PUT updated settings
   save(): void {
-    if (this.saving()) return;
+    if (this.saving() || !this.settingsLoaded()) return;
 
-    const transactionFee = Number(this.transactionFee());
-    const inspectionFee = Number(this.inspectionFee());
-
-    const payoutDelayDays = Number.parseInt(
-      this.payoutDelay().split(' ')[0],
-      10,
-    );
+    const platformFeeValue = Number(this.platformFeeValue());
+    const payoutDelayDays = this.payoutDelay();
 
     if (
-      !Number.isFinite(transactionFee) ||
-      transactionFee < 0 ||
-      transactionFee > 100
+      !Number.isFinite(platformFeeValue) ||
+      platformFeeValue < 0 ||
+      platformFeeValue > 100
     ) {
       this.settingsError.set(
-        'Transaction fee must be between 0 and 100%.',
-      );
-      return;
-    }
-
-    if (!Number.isFinite(inspectionFee) || inspectionFee < 0) {
-      this.settingsError.set(
-        'Inspection fee cannot be negative.',
+        this.platformFeeType() === 'PERCENTAGE'
+          ? 'Platform fee must be between 0 and 100%.'
+          : 'Fixed platform fee must be between 0 and 100 KSh.',
       );
       return;
     }
@@ -195,8 +189,8 @@ export class NotificationSettings implements OnInit {
     });
 
     const payload: PlatformSettingRequest = {
-      transactionFee,
-      inspectionFee,
+      platformFeeValue,
+      platformFeeType: this.platformFeeType(),
       payoutDelayDays,
       notificationPreferences,
     };
@@ -207,11 +201,9 @@ export class NotificationSettings implements OnInit {
 
     this.service.updateSettings(payload).subscribe({
       next: (settings) => {
-        this.transactionFee.set(String(settings.transactionFee));
-        this.inspectionFee.set(String(settings.inspectionFee));
-        this.payoutDelay.set(
-          `${settings.payoutDelayDays} business days`,
-        );
+        this.platformFeeValue.set(String(settings.platformFeeValue));
+        this.platformFeeType.set(settings.platformFeeType);
+        this.payoutDelay.set(settings.payoutDelayDays);
 
         const preferences = settings.notificationPreferences ?? {};
 
@@ -232,7 +224,10 @@ export class NotificationSettings implements OnInit {
         console.error('Failed to save platform settings:', err);
         this.saving.set(false);
         this.settingsError.set(
-          err?.error?.message ?? 'Failed to save settings. Please try again.',
+          err?.error?.error?.details ??
+            err?.error?.message ??
+            err?.message ??
+            'Failed to save settings. Please try again.',
         );
       },
     });
