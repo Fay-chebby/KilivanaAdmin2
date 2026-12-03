@@ -76,6 +76,7 @@ export interface PendingSettlementPage {
 
 export interface Withdrawal {
   id: string;
+  sellerId?: string;
   reference: string;
   amount: number;
   currency?: string;

@@ -13,6 +13,7 @@ export interface SellerWallet {
   totalPaidOut: number;
   currency?: string;
   status: string;
+  createdAt?: string | null;
   lastPayoutAt?: string | null;
   lastUpdated?: string | null;
 }
